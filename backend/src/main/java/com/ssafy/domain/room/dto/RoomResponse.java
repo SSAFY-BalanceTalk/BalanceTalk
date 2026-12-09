@@ -1,0 +1,18 @@
+package com.ssafy.domain.room.dto;
+
+import java.util.List;
+
+public record RoomResponse(
+        Long roomId,
+        Long hostUserId,
+        Long categoryId,
+        String title,
+        String visibility,
+        String status,
+        int openingSeconds,
+        int debateSeconds,
+        int closingSeconds,
+        List<RoomMemberResponse> members
+) {
+
+}
