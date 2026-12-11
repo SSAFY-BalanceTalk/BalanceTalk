@@ -1,0 +1,257 @@
+<script setup>
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
+import ClaimArt from '../components/ClaimArt.vue'
+import ReadyRoom from '../components/ReadyRoom.vue'
+import { useAuthStore } from '../stores/auth.js'
+import { useBattleStore } from '../stores/battle.js'
+import { useLobbyStore } from '../stores/lobby.js'
+
+const props = defineProps({ id: { type: String, required: true } })
+
+const router = useRouter()
+const battle = useBattleStore()
+const lobby = useLobbyStore()
+const { currentUser } = storeToRefs(useAuthStore())
+const {
+  currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, formattedTimer,
+  phaseGuideText, phaseInputPlaceholder, submitButtonLabel, isInputLocked, hasSubmittedOpening,
+  openingArguments, closingArguments, aiMidSummary, chatInput, chatMessages, opponentName, stage,
+} = storeToRefs(battle)
+const { setPhase, sendChatMessage, finishBattleAndJudge } = battle
+const { getCategoryLabel } = lobby
+
+// 주소의 방 번호로 배틀을 시작합니다. 새로고침해도 같은 방으로 다시 들어옵니다.
+watch(() => props.id, (id) => {
+  const room = lobby.findRoom(id)
+  if (!room) return router.replace({ name: 'lobby' })
+  if (battle.currentRoom?.id !== room.id) battle.start(room)
+}, { immediate: true })
+
+onBeforeUnmount(() => battle.leave())
+
+// 새 메시지가 오면 채팅창을 맨 아래로 내립니다.
+const chatContainer = ref(null)
+watch(() => chatMessages.value.length, async () => {
+  await nextTick()
+  if (chatContainer.value) chatContainer.value.scrollTop = chatContainer.value.scrollHeight
+})
+
+const steps = computed(() => [
+  { no: 1, title: '핵심 근거', sec: phaseDurations.value.step1 },
+  { no: 2, title: '자유 반박', sec: phaseDurations.value.step2 },
+  { no: 3, title: '최후 변론', sec: phaseDurations.value.step3 },
+])
+
+const currentStepDuration = computed(() => steps.value[currentPhase.value - 1]?.sec || 1)
+const phaseProgress = computed(() => Math.max(0, Math.min(100, (phaseTimeLeft.value / currentStepDuration.value) * 100)))
+const isHurry = computed(() => phaseTimeLeft.value <= 10)
+</script>
+
+<template>
+<main v-if="currentRoom" class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-5 sm:py-6">
+
+    <!-- 준비 화면: 시작 전까지 주제는 가려져 있어요 -->
+    <ReadyRoom v-if="stage !== 'playing'" />
+
+    <template v-else>
+
+    <!-- 방 정보 -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold text-beige-600">
+                <span class="font-mono">#{{ currentRoom.id }}</span>
+                <span class="text-beige-300">·</span>
+                <span>{{ getCategoryLabel(currentRoom.category) }}</span>
+            </div>
+            <h2 class="mt-0.5 truncate text-lg font-black tracking-tight text-beige-900 sm:text-xl">{{ currentRoom.title }}</h2>
+        </div>
+        <div class="flex items-center gap-2">
+            <div class="flex h-10 items-center gap-2 rounded-full border border-beige-300 bg-white/70 px-4">
+                <span class="text-[11px] font-bold text-beige-600">전체</span>
+                <span class="font-mono text-base font-black tabular-nums text-beige-900">{{ formattedTimer }}</span>
+            </div>
+            <button @click="finishBattleAndJudge" class="btn btn-md btn-dark">종료 & 판정</button>
+        </div>
+    </section>
+
+    <!-- 단계 진행 -->
+    <section class="surface grid grid-cols-3 gap-1.5 p-1.5">
+        <button
+            v-for="step in steps"
+            :key="step.no"
+            @click="setPhase(step.no)"
+            :class="currentPhase === step.no
+                ? 'bg-forest-800 text-beige-50 shadow-card'
+                : currentPhase > step.no
+                    ? 'text-beige-700 hover:bg-beige-100'
+                    : 'text-beige-500 hover:bg-beige-100'"
+            class="relative overflow-hidden rounded-xl px-3 py-2.5 text-left transition sm:px-4">
+            <div class="flex items-center gap-2">
+                <span
+                    :class="currentPhase === step.no
+                        ? 'bg-beige-50 text-forest-800'
+                        : currentPhase > step.no ? 'bg-olive-600 text-white' : 'bg-beige-200 text-beige-600'"
+                    class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black">
+                    <svg v-if="currentPhase > step.no" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                    <template v-else>{{ step.no }}</template>
+                </span>
+                <span class="truncate text-xs font-extrabold sm:text-sm">{{ step.title }}</span>
+                <span
+                    v-if="currentPhase === step.no"
+                    :class="isHurry ? 'text-clay-200' : 'text-beige-200'"
+                    class="ml-auto hidden font-mono text-xs font-bold tabular-nums sm:inline">
+                    {{ phaseTimeLeft }}s
+                </span>
+                <span v-else class="ml-auto hidden text-[11px] font-semibold opacity-70 sm:inline">{{ step.sec }}초</span>
+            </div>
+            <!-- 남은 시간 막대 -->
+            <div v-if="currentPhase === step.no" class="absolute inset-x-0 bottom-0 h-1 bg-forest-900/60">
+                <div
+                    :class="isHurry ? 'bg-clay-500' : 'bg-olive-500'"
+                    class="h-full transition-[width] duration-1000 ease-linear"
+                    :style="{ width: phaseProgress + '%' }"></div>
+            </div>
+        </button>
+    </section>
+    <p class="-mt-2 text-center text-xs font-bold tabular-nums text-beige-600 sm:hidden">
+        이번 단계 남은 시간 <span :class="isHurry ? 'text-clay-600' : 'text-olive-700'">{{ phaseTimeLeft }}초</span>
+    </p>
+
+    <!-- 메인 스테이지 -->
+    <div class="grid flex-1 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-12">
+
+        <!-- 나 (A측) -->
+        <aside class="order-1 flex flex-col gap-3 rounded-2xl border border-tide-200 bg-tide-50 p-3 shadow-card sm:p-4 lg:col-span-3">
+            <div class="flex items-center justify-between gap-1">
+                <span class="badge bg-tide-600 text-white">A · 나</span>
+                <span class="truncate text-xs font-bold text-tide-700">{{ currentUser.nickname }}</span>
+            </div>
+
+            <div class="aspect-square w-full overflow-hidden rounded-xl border border-tide-200 bg-white">
+                <ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" />
+            </div>
+
+            <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideA }}</p>
+
+            <div v-if="currentPhase >= 2 && openingArguments.sideA" class="space-y-1 border-t border-tide-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-tide-700">📌 핵심 근거</p>
+                <p class="rounded-lg border border-tide-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    "{{ openingArguments.sideA }}"
+                </p>
+            </div>
+
+            <div v-if="currentPhase >= 3 && aiMidSummary" class="space-y-1 border-t border-tide-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-olive-700">🤖 AI 요약</p>
+                <p class="rounded-lg border border-olive-100 bg-olive-50 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    {{ aiMidSummary.sideASummary }}
+                </p>
+            </div>
+
+            <div v-if="currentPhase === 3 && closingArguments.sideA" class="space-y-1 border-t border-tide-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-forest-700">🏁 최후 변론</p>
+                <p class="rounded-lg border border-tide-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    "{{ closingArguments.sideA }}"
+                </p>
+            </div>
+
+            <div v-else-if="currentPhase === 1" class="border-t border-tide-200 pt-2.5">
+                <p class="text-[11px] font-bold text-tide-700/80">
+                    {{ hasSubmittedOpening ? '✓ 등록 완료' : '근거는 1회만 작성할 수 있어요' }}
+                </p>
+            </div>
+        </aside>
+
+        <!-- 채팅 -->
+        <div class="order-3 col-span-2 flex flex-col gap-2.5 lg:order-2 lg:col-span-6">
+            <section ref="chatContainer" class="surface max-h-[520px] min-h-[380px] flex-1 space-y-4 overflow-y-auto bg-white/50 p-4 sm:p-5">
+                <div class="sticky top-0 z-10 -mt-1 flex justify-center">
+                    <span class="rounded-full border border-beige-200 bg-beige-50/95 px-3.5 py-1.5 text-xs font-bold text-beige-800 shadow-xs backdrop-blur">
+                        {{ phaseGuideText }}
+                    </span>
+                </div>
+
+                <div
+                    v-for="msg in chatMessages"
+                    :key="msg.id"
+                    :class="msg.sender === 'me' ? 'flex-row' : 'flex-row-reverse'"
+                    class="flex animate-fade-up items-end gap-2">
+                    <span
+                        :class="msg.sender === 'me' ? 'bg-tide-600 text-white' : 'bg-clay-100 text-clay-700'"
+                        class="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black">
+                        {{ msg.sender === 'me' ? 'A' : 'B' }}
+                    </span>
+                    <div :class="msg.sender === 'me' ? 'items-start' : 'items-end'" class="flex max-w-[78%] flex-col gap-1">
+                        <span class="px-1 text-[11px] font-bold text-beige-600">
+                            {{ msg.sender === 'me' ? currentUser.nickname : opponentName }}
+                        </span>
+                        <div
+                            :class="msg.sender === 'me'
+                                ? 'rounded-2xl rounded-bl-xs bg-tide-600 text-white'
+                                : 'rounded-2xl rounded-br-xs border border-clay-200 bg-clay-50 text-beige-900'"
+                            class="px-4 py-2.5 text-sm leading-relaxed shadow-xs">
+                            {{ msg.text }}
+                        </div>
+                        <span class="px-1 text-[10px] text-beige-500">{{ msg.time }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <form
+                @submit.prevent="sendChatMessage"
+                :class="isInputLocked ? 'opacity-70' : 'focus-within:border-olive-600 focus-within:ring-4 focus-within:ring-olive-600/10'"
+                class="flex items-center gap-2 rounded-2xl border border-beige-300 bg-white/80 p-1.5 pl-4 shadow-card transition">
+                <input
+                    v-model="chatInput"
+                    type="text"
+                    :disabled="isInputLocked"
+                    :placeholder="phaseInputPlaceholder"
+                    class="min-w-0 flex-1 bg-transparent py-2 text-sm text-beige-900 placeholder:text-beige-500 focus:outline-none disabled:cursor-not-allowed">
+                <button
+                    type="submit"
+                    :disabled="isInputLocked"
+                    class="btn btn-md btn-primary shrink-0 rounded-xl">
+                    {{ submitButtonLabel }}
+                </button>
+            </form>
+        </div>
+
+        <!-- 상대 (B측) -->
+        <aside class="order-2 flex flex-col gap-3 rounded-2xl border border-clay-200 bg-clay-50 p-3 shadow-card sm:p-4 lg:order-3 lg:col-span-3">
+            <div class="flex items-center justify-between gap-1">
+                <span class="badge bg-clay-600 text-white">B · 상대</span>
+                <span class="truncate text-xs font-bold text-clay-700">{{ opponentName }}</span>
+            </div>
+
+            <div class="aspect-square w-full overflow-hidden rounded-xl border border-clay-200 bg-white">
+                <ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" />
+            </div>
+
+            <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideB }}</p>
+
+            <div v-if="currentPhase >= 2 && openingArguments.sideB" class="space-y-1 border-t border-clay-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-clay-700">📌 핵심 근거</p>
+                <p class="rounded-lg border border-clay-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    "{{ openingArguments.sideB }}"
+                </p>
+            </div>
+
+            <div v-if="currentPhase >= 3 && aiMidSummary" class="space-y-1 border-t border-clay-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-olive-700">🤖 AI 요약</p>
+                <p class="rounded-lg border border-olive-100 bg-olive-50 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    {{ aiMidSummary.sideBSummary }}
+                </p>
+            </div>
+            <div v-else-if="currentPhase === 1" class="border-t border-clay-200 pt-2.5">
+                <p class="flex items-center gap-1.5 text-[11px] font-bold text-clay-700/80">
+                    <span v-if="!openingArguments.sideB" class="h-1.5 w-1.5 animate-pulse rounded-full bg-clay-500"></span>
+                    {{ openingArguments.sideB ? '✓ 작성 완료' : '작성 중...' }}
+                </p>
+            </div>
+        </aside>
+
+    </div>
+    </template>
+</main>
+</template>
