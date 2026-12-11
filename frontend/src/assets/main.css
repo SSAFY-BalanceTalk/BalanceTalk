@@ -1,0 +1,158 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        word-break: keep-all;
+    }
+
+    ::selection {
+        @apply bg-olive-600/25 text-beige-900;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-olive-600/60 ring-offset-2 ring-offset-beige-50;
+    }
+
+    /* 스크롤바 */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: theme('colors.beige.300') transparent;
+    }
+}
+
+@layer components {
+    /* 버튼 */
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-full font-bold whitespace-nowrap
+               transition duration-150 active:scale-[0.97]
+               disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    }
+    .btn-sm { @apply h-8 px-3.5 text-xs; }
+    .btn-md { @apply h-10 px-5 text-sm; }
+    .btn-lg { @apply h-12 px-6 text-sm; }
+
+    .btn-primary { @apply bg-olive-600 text-white shadow-xs hover:bg-olive-700; }
+    .btn-dark    { @apply bg-beige-800 text-beige-50 shadow-xs hover:bg-beige-900; }
+    .btn-soft    { @apply bg-beige-200 text-beige-900 hover:bg-beige-300; }
+    .btn-outline { @apply border border-beige-300 bg-beige-50 text-beige-800 hover:border-beige-400 hover:bg-beige-100; }
+    .btn-ghost   { @apply text-beige-700 hover:bg-beige-200/60 hover:text-beige-900; }
+
+    .icon-btn {
+        @apply inline-flex h-9 w-9 items-center justify-center rounded-full text-beige-700
+               transition hover:bg-beige-200/70 hover:text-beige-900;
+    }
+
+    /* 입력 */
+    .field-label { @apply mb-1.5 block text-xs font-bold text-beige-800; }
+    .field {
+        @apply w-full rounded-xl border border-beige-300 bg-white/70 px-3.5 py-2.5 text-sm text-beige-900
+               placeholder:text-beige-500 transition
+               hover:border-beige-400
+               focus:border-olive-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-olive-600/10
+               disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    /* 배지 */
+    .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-5; }
+
+    /* 카드 표면 */
+    .surface { @apply rounded-2xl border border-beige-200 bg-white/60 shadow-card; }
+
+    /* 모달 */
+    .modal-backdrop {
+        @apply fixed inset-0 z-50 flex items-center justify-center bg-beige-900/45 p-4 backdrop-blur-sm;
+    }
+    .modal-panel {
+        @apply w-full overflow-hidden rounded-3xl border border-beige-200 bg-beige-50 shadow-lift;
+    }
+    .modal-header {
+        @apply flex items-center justify-between border-b border-beige-200 px-6 py-4;
+    }
+}
+
+/* 모달·토스트 전환 */
+.modal-enter-active,
+.modal-leave-active {
+    transition: opacity 0.2s ease;
+}
+.modal-enter-active .modal-panel,
+.modal-leave-active .modal-panel {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.modal-enter-from,
+.modal-leave-to {
+    opacity: 0;
+}
+.modal-enter-from .modal-panel,
+.modal-leave-to .modal-panel {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.toast-enter-from,
+.toast-leave-to {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+}
+
+.no-scrollbar {
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* 카드 등급별 홀로그램 광택 */
+.holo {
+    background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.55) 40%, rgba(255, 236, 170, 0.35) 48%, transparent 62%);
+    background-size: 250% 250%;
+    background-position: 100% 0;
+    mix-blend-mode: soft-light;
+    animation: holo-sweep 3.5s ease-in-out infinite;
+}
+.holo-rare {
+    background-image: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.5) 45%, transparent 60%);
+    animation-duration: 5s;
+}
+.group:hover .holo {
+    mix-blend-mode: overlay;
+}
+@keyframes holo-sweep {
+    0%, 15% { background-position: 100% 0; }
+    60%, 100% { background-position: 0 100%; }
+}
+
+/* 준비 화면: 주제 카드 뒤집기 */
+.flip-card {
+    perspective: 1000px;
+}
+.flip-card-inner {
+    position: relative;
+    height: 100%;
+    width: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.flip-card.is-flipped .flip-card-inner {
+    transform: rotateY(180deg);
+}
+.flip-card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.flip-card-back {
+    transform: rotateY(180deg);
+}
+.flip-delay .flip-card-inner {
+    transition-delay: 0.15s;
+}
