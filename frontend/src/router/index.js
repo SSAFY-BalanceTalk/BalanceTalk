@@ -58,6 +58,10 @@ const router = createRouter({
       },
     },
     { path: '/me', name: 'records', component: RecordsView, meta: { requiresAuth: true } },
+    // 구글 로그인 후 백엔드가 토큰을 붙여 보내는 화면
+    { path: '/oauth/callback', name: 'oauthCallback', component: () => import('../views/OAuthCallbackView.vue') },
+    // 첫 로그인 시 닉네임 설정
+    { path: '/nickname', name: 'nickname', component: () => import('../views/NicknameView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: { name: 'lobby' } },
   ],
   scrollBehavior: () => ({ top: 0 }),
@@ -66,9 +70,15 @@ const router = createRouter({
 router.beforeEach((to) => {
   const ui = useUiStore()
   ui.isMobileMenuOpen = false
-  if (to.meta.requiresAuth && !useAuthStore().isLoggedIn) {
+  const auth = useAuthStore()
+  if (to.meta.requiresAuth && !auth.isLoggedIn) {
     ui.openAuthModal('login')
     return { name: 'lobby' }
+  }
+  // 닉네임을 아직 안 정했으면 닉네임 화면으로 보냅니다. (내 정보를 불러온 뒤에만 판단)
+  if (auth.isLoggedIn && auth.currentUser.id && !auth.currentUser.nicknameConfigured
+      && !['nickname', 'oauthCallback'].includes(to.name)) {
+    return { name: 'nickname', query: { redirect: to.fullPath } }
   }
 })
 
