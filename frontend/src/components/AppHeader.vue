@@ -76,8 +76,7 @@ const logout = () => {
             </template>
 
             <template v-if="!isLoggedIn">
-                <button @click="openAuthModal('login')" class="btn btn-md btn-ghost">로그인</button>
-                <button @click="openAuthModal('signup')" class="btn btn-md btn-dark">회원가입</button>
+                <button @click="openAuthModal('login')" class="btn btn-md btn-dark">로그인</button>
             </template>
 
             <template v-else>
@@ -129,8 +128,7 @@ const logout = () => {
 
         <div class="flex gap-2 pt-2">
             <template v-if="!isLoggedIn">
-                <button @click="openAuthModal('login'); isMobileMenuOpen = false" class="btn btn-md btn-outline flex-1 rounded-xl">로그인</button>
-                <button @click="openAuthModal('signup'); isMobileMenuOpen = false" class="btn btn-md btn-dark flex-1 rounded-xl">회원가입</button>
+                <button @click="openAuthModal('login'); isMobileMenuOpen = false" class="btn btn-md btn-dark w-full rounded-xl">로그인</button>
             </template>
             <button v-else @click="logout(); isMobileMenuOpen = false" class="btn btn-md btn-outline w-full rounded-xl">
                 로그아웃

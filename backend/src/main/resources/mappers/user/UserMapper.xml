@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.user.mapper.UserMapper">
+    <select id="getUserById" resultType="com.ssafy.domain.user.model.User">
+        SELECT id, provider, provider_id, email, nickname, profile_image_url,
+        role, status, created_at, updated_at, deleted_at
+        FROM users
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </select>
+
+    <select id="getUserByProvider" resultType="com.ssafy.domain.user.model.User">
+        SELECT id, provider, provider_id, email, nickname,
+        profile_image_url, role, status, created_at, updated_at, deleted_at
+        FROM users
+        WHERE provider = #{provider}
+        AND provider_id = #{providerId}
+    </select>
+    
+    <insert id="createUser" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users (provider, provider_id, email, profile_image_url, role)
+        VALUES (#{provider}, #{providerId}, #{email}, #{profileImageUrl}, #{role})
+    </insert>
+
+    <update id="updateUser">
+        UPDATE users
+        <set>
+            <if test="email != null">email = #{email},</if>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="profileImageUrl != null">profile_image_url = #{profileImageUrl},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="deleteUser">
+        UPDATE users SET status = 'DELETED', deleted_at = NOW()
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <update id="restoreUser">
+        UPDATE users SET status = 'ACTIVE', nickname = NULL, deleted_at = NULL
+        WHERE id = #{id} AND status = 'DELETED'
+    </update>
+</mapper>
