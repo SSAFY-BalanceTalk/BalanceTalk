@@ -115,14 +115,17 @@ export const useLobbyStore = defineStore('lobby', () => {
     return room.inviteCode
   }
 
-  // 비공개 방: 비밀번호를 맞혔거나 초대 코드로 들어온 방만 입장할 수 있습니다.
-  // (목업이라 프론트에서 비교합니다. 실제로는 서버가 확인하고 입장 토큰을 줍니다.)
-  const unlockedRoomIds = ref(new Set())
-  const canEnter = (room) => !room.isPrivate || room.createdByMe || unlockedRoomIds.value.has(room.id)
-  const unlockRoom = (room) => { unlockedRoomIds.value.add(room.id) }
+  // 목업에서 비밀번호 확인 결과는 한 번의 화면 이동에만 사용한다.
+  let verifiedRoomId = null
+  const canEnter = (room) => !room.isPrivate || room.createdByMe
+  const consumeEntry = (room) => {
+    const allowed = canEnter(room) || verifiedRoomId === room.id
+    verifiedRoomId = null
+    return allowed
+  }
   const tryPassword = (room, password) => {
-    if (room.password !== String(password)) return false
-    unlockRoom(room)
+    if (!room.password || room.password !== String(password)) return false
+    verifiedRoomId = room.id
     return true
   }
 
@@ -184,7 +187,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
     getCategoryLabel, getTopicsByCategory, findTopic, findRoom, resolveRoomTopic,
-    findRoomByInviteCode, regenerateInviteCode, canEnter, unlockRoom, tryPassword,
+    findRoomByInviteCode, regenerateInviteCode, canEnter, consumeEntry, tryPassword,
     newRoomForm, newRoomError, formattedNewRoomTotalTime, createRoom,
   }
 })

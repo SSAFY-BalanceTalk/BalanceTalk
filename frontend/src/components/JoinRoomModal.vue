@@ -36,7 +36,11 @@ const submit = () => {
     const target = lobby.findRoomByInviteCode(value.value)
     if (!target) return (error.value = '해당 코드의 방을 찾을 수 없어요.')
     if (target.status === 'playing' && !target.createdByMe) return (error.value = '이미 게임이 진행 중인 방이에요.')
-    lobby.unlockRoom(target)
+    if (!lobby.canEnter(target)) {
+      value.value = ''
+      ui.openJoinModal('password', target.id)
+      return nextTick(() => inputEl.value?.focus())
+    }
     return goIn(target)
   }
   if (!room.value) return ui.closeJoinModal()
@@ -69,7 +73,7 @@ const switchToCode = () => { joinModal.value.mode = 'code'; value.value = ''; er
                 {{ isCode ? '초대 코드로 입장' : '비공개 방이에요' }}
             </h3>
             <p class="mt-1 text-sm text-beige-600">
-                <template v-if="isCode">받은 {{ INVITE_CODE_LENGTH }}자리 코드를 입력하면 바로 들어가요.</template>
+                <template v-if="isCode">받은 {{ INVITE_CODE_LENGTH }}자리 코드를 입력하세요. 비공개 방은 비밀번호도 필요해요.</template>
                 <template v-else-if="room"><strong class="text-beige-800">{{ room.title }}</strong>에 들어가려면 비밀번호가 필요해요.</template>
             </p>
         </div>
@@ -104,7 +108,7 @@ const switchToCode = () => { joinModal.value.mode = 'code'; value.value = ''; er
                 입장하기
             </button>
             <button v-if="!isCode" type="button" @click="switchToCode" class="w-full text-center text-xs font-bold text-beige-600 hover:text-beige-900">
-                초대 코드를 받았나요? 코드로 입장하기
+                다른 초대 코드 입력하기
             </button>
         </form>
     </div>

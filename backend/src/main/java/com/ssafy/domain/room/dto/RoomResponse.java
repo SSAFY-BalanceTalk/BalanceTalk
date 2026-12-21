@@ -9,6 +9,7 @@ public record RoomResponse(
         Long selectedTopicId,
         String title,
         String visibility,
+        String inviteCode,
         String status,
         int openingSeconds,
         int debateSeconds,

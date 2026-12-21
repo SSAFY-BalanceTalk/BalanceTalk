@@ -1,7 +1,9 @@
 package com.ssafy.domain.room.controller;
 
+import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
+import com.ssafy.domain.room.dto.RoomJoinRequest;
 import com.ssafy.domain.room.dto.RoomReadyRequest;
 import com.ssafy.domain.room.dto.RoomResponse;
 import com.ssafy.domain.room.dto.RoomUpdateRequest;
@@ -34,12 +36,29 @@ public class RoomController {
 
     @GetMapping
     public List<RoomSummaryResponse> list() {
-        return roomService.listPublicRooms();
+        return roomService.listRooms();
     }
 
     @GetMapping("/{roomId}")
-    public RoomDetailResponse detail(@PathVariable("roomId") long roomId) {
-        return roomService.getPublicRoom(roomId);
+    public RoomDetailResponse detail(@PathVariable("roomId") long roomId, @AuthenticationPrincipal Long userId) {
+        return roomService.getRoom(roomId, userId);
+    }
+
+    @GetMapping("/invites/{code}")
+    public RoomSummaryResponse findInvite(@PathVariable("code") String code) {
+        return roomService.findInvite(code);
+    }
+
+    @PostMapping("/{roomId}/invite-code")
+    public String inviteCode(@PathVariable("roomId") long roomId, @AuthenticationPrincipal Long userId) {
+        return roomService.inviteCode(requireUserId(userId), roomId);
+    }
+
+    @PutMapping("/{roomId}/access")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateAccess(@PathVariable("roomId") long roomId, @AuthenticationPrincipal Long userId,
+                             @RequestBody RoomAccessRequest request) {
+        roomService.updateAccess(requireUserId(userId), roomId, request);
     }
 
     @PutMapping("/{roomId}/settings")
@@ -65,14 +84,15 @@ public class RoomController {
     }
 
     @PostMapping("/{roomId}/join")
-    public RoomDetailResponse join(@PathVariable("roomId") long roomId, @AuthenticationPrincipal Long userId) {
-        return roomService.joinPublicRoom(requireUserId(userId), roomId);
+    public RoomDetailResponse join(@PathVariable("roomId") long roomId, @AuthenticationPrincipal Long userId,
+                                 @RequestBody(required = false) RoomJoinRequest request) {
+        return roomService.joinRoom(requireUserId(userId), roomId, request == null ? null : request.password());
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RoomResponse create(@Valid @RequestBody RoomCreateRequest request, @AuthenticationPrincipal Long userId) {
-        return roomService.createPublicRoom(requireUserId(userId), request);
+        return roomService.createRoom(requireUserId(userId), request);
     }
 
     private long requireUserId(Long userId) {

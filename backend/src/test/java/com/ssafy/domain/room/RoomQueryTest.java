@@ -7,13 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class RoomQueryTest extends RoomApiTestSupport {
     @Test
-    void readsOnlyActivePublicRoomsAndOrdersMembersBySeat() throws Exception {
+    void readsActiveRoomsAndOrdersMembersBySeat() throws Exception {
         mvc.perform(get("/api/rooms")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].roomId").value(2))
-                .andExpect(jsonPath("$[0].hostNickname").value("two"))
-                .andExpect(jsonPath("$[0].memberCount").value(2))
-                .andExpect(jsonPath("$[1].memberCount").value(1));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$[1].roomId").value(2))
+                .andExpect(jsonPath("$[1].hostNickname").value("two"))
+                .andExpect(jsonPath("$[1].memberCount").value(2))
+                .andExpect(jsonPath("$[2].memberCount").value(1));
         mvc.perform(get("/api/rooms/2")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.categoryId").value(7))
                 .andExpect(jsonPath("$.debateSeconds").value(180))

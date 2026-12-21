@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS rooms (
     title VARCHAR(30) NOT NULL,
     visibility VARCHAR(10) NOT NULL,
     status VARCHAR(20) NOT NULL,
+    password_hash VARCHAR(100),
     invite_code VARCHAR(20) UNIQUE,
     opening_seconds INT NOT NULL,
     debate_seconds INT NOT NULL,

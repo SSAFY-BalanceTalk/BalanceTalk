@@ -10,9 +10,9 @@ import java.util.List;
 
 @Mapper
 public interface RoomMapper {
-    List<RoomSummaryResponse> findPublicRooms();
+    List<RoomSummaryResponse> findRooms(@Param("code") String code);
 
-    Room findPublicRoom(@Param("roomId") long roomId);
+    Room findRoom(@Param("roomId") long roomId);
 
     String lockActiveRoomStatus(@Param("roomId") long roomId);
 
@@ -22,7 +22,10 @@ public interface RoomMapper {
 
     void closeRoom(@Param("roomId") long roomId);
 
-    String lockPublicRoomStatus(@Param("roomId") long roomId);
+    void updateAccess(@Param("roomId") long roomId, @Param("visibility") String visibility,
+                      @Param("hash") String hash);
+
+    void setInviteCode(@Param("roomId") long roomId, @Param("code") String code);
 
     boolean hasActiveTopic(@Param("categoryId") long categoryId, @Param("topicId") Long topicId);
 
