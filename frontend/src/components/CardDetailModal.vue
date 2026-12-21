@@ -19,7 +19,7 @@ const sections = [
 <div v-if="selectedCardDetail" @click.self="selectedCardDetail = null" class="modal-backdrop">
     <div class="modal-panel max-w-md">
         <div class="relative h-52 bg-beige-200">
-            <ClaimArt :text="selectedCardDetail.claim" :category="selectedCardDetail.category" />
+            <ClaimArt :text="selectedCardDetail.claim" :category="selectedCardDetail.category" :image-url="selectedCardDetail.imageUrl" />
             <div class="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-beige-900/90 via-beige-900/40 to-transparent p-5 text-beige-50">
                 <div class="mb-2 flex items-center gap-1.5">
                     <span class="badge bg-olive-600 text-white">AI {{ selectedCardDetail.score }}점</span>

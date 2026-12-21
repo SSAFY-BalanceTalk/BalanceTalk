@@ -8,6 +8,8 @@ const toTopic = (t) => ({
   assumptions: t.assumptions,
   sideA: t.sideALabel,
   sideB: t.sideBLabel,
+  sideAImageUrl: t.sideAImageUrl, // 입장별 카드 이미지 (없으면 null)
+  sideBImageUrl: t.sideBImageUrl,
 })
 
 // 카테고리 목록: [{ id, name }]
