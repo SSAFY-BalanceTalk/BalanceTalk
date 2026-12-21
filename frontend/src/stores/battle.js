@@ -26,9 +26,12 @@ export const useBattleStore = defineStore('battle', () => {
   const lobby = useLobbyStore()
   const cards = useCardStore()
 
-  const currentRoom = ref(null)
+  const currentRoom = computed(() => lobby.active)
   const battleTopic = ref({ id: '', sideA: '', sideB: '' })
-  const phaseDurations = ref({ total: 170, step1: 20, step2: 120, step3: 30 })
+  const phaseDurations = computed(() => {
+    const cfg = currentRoom.value?.phaseConfig ?? { step1: 60, step2: 180, step3: 60 }
+    return { ...cfg, total: cfg.step1 + cfg.step2 + cfg.step3 }
+  })
   const currentPhase = ref(1)
   const phaseTimeLeft = ref(20)
   const timeLeft = ref(170)
@@ -38,9 +41,13 @@ export const useBattleStore = defineStore('battle', () => {
 
   // 준비 화면 상태: waiting(대기) → reveal(주제 공개 연출) → playing(배틀)
   const stage = ref('waiting')
-  const opponentJoined = ref(false)
-  const opponentReady = ref(false)
-  const meReady = ref(false)
+  const me = computed(() => currentRoom.value?.members.find(m => m.userId === auth.currentUser.id))
+  const opponent = computed(() => me.value && currentRoom.value?.members.find(m => m.userId !== auth.currentUser.id))
+  const opponentJoined = computed(() => !!opponent.value)
+  const opponentReady = computed(() => !!opponent.value?.ready)
+  const meReady = computed(() => !!me.value?.ready)
+  const opponentName = computed(() => opponent.value?.nickname ?? '')
+  const isHost = computed(() => !!me.value?.host)
 
   const hasSubmittedOpening = ref(false)
   const hasSubmittedClosing = ref(false)
@@ -51,16 +58,6 @@ export const useBattleStore = defineStore('battle', () => {
   const chatMessages = ref([])
   const isJudgeModalOpen = ref(false)
   const isJudging = ref(false)
-
-  // 내가 만든 방이면 방장이 나이므로, 상대는 아직 이름을 모르는 도전자입니다.
-  const opponentName = computed(() => {
-    const room = currentRoom.value
-    if (!room) return ''
-    return room.createdByMe || room.host === auth.currentUser.nickname ? '익명의 도전자' : room.host
-  })
-
-  const isHost = computed(() => !!currentRoom.value && (currentRoom.value.createdByMe || currentRoom.value.host === auth.currentUser.nickname))
-  const canStart = computed(() => isHost.value && opponentJoined.value && opponentReady.value && stage.value === 'waiting')
 
   const formattedTimer = computed(() => {
     const m = String(Math.floor(timeLeft.value / 60)).padStart(2, '0')
@@ -145,59 +142,7 @@ export const useBattleStore = defineStore('battle', () => {
     }
   }
 
-  const start = (room) => {
-    stop()
-    const cfg = room.phaseConfig || { step1: 20, step2: 120, step3: 30 }
-    currentRoom.value = room
-    phaseDurations.value = { total: cfg.step1 + cfg.step2 + cfg.step3, ...cfg }
-    const topic = lobby.resolveRoomTopic(room)
-    battleTopic.value = { id: topic.id, sideA: topic.sideA, sideB: topic.sideB }
-    hasSubmittedOpening.value = false
-    hasSubmittedClosing.value = false
-    openingArguments.value = { sideA: '', sideB: MOCK.opponentOpening }
-    closingArguments.value = { sideA: '', sideB: '' }
-    aiMidSummary.value = null
-    chatInput.value = ''
-    chatMessages.value = [{ id: 1, sender: 'opponent', text: '반갑습니다! 1단계 핵심 근거부터 작성하죠.', time: '방금 전' }]
-    isJudgeModalOpen.value = false
-    isJudging.value = false
-    setPhase(1)
-
-    // 준비 화면부터 시작합니다. (상대 입장·준비는 목업으로 흉내 냅니다)
-    stage.value = 'waiting'
-    meReady.value = false
-    if (isHost.value) {
-      opponentJoined.value = false
-      opponentReady.value = false
-      later(() => { opponentJoined.value = true }, 1800)
-      later(() => { opponentReady.value = true }, 3200)
-    } else {
-      opponentJoined.value = true
-      opponentReady.value = true
-    }
-  }
-
-  // 시작: 주제 카드를 뒤집어 공개한 뒤 1단계를 시작합니다.
-  const beginGame = () => {
-    if (stage.value !== 'waiting') return
-    stage.value = 'reveal'
-    later(() => {
-      stage.value = 'playing'
-      setPhase(1)
-      timer = setInterval(tick, 1000)
-    }, 2600)
-  }
-
-  // 방장이 아닐 때: 준비 완료를 누르면 방장이 시작합니다.
-  const toggleReady = () => {
-    meReady.value = !meReady.value
-    if (meReady.value && !isHost.value) later(() => { if (meReady.value) beginGame() }, 1500)
-  }
-
-  const leave = () => {
-    stop()
-    currentRoom.value = null
-  }
+  const toggleReady = () => lobby.ready(!meReady.value)
 
   const sendChatMessage = () => {
     const text = chatInput.value.trim()
@@ -263,8 +208,8 @@ export const useBattleStore = defineStore('battle', () => {
     currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
     hasSubmittedOpening, hasSubmittedClosing, openingArguments, closingArguments, aiMidSummary,
     chatInput, chatMessages, isJudgeModalOpen, isJudging,
-    stage, opponentJoined, opponentReady, meReady, isHost, canStart,
+    stage, opponentJoined, opponentReady, meReady, isHost,
     opponentName, formattedTimer, phaseGuideText, isInputLocked, phaseInputPlaceholder, submitButtonLabel,
-    start, beginGame, toggleReady, leave, stop, setPhase, sendChatMessage, finishBattleAndJudge, collectRewardAndClose,
+    toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, collectRewardAndClose,
   }
 })

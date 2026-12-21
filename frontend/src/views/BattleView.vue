@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import ClaimArt from '../components/ClaimArt.vue'
 import ReadyRoom from '../components/ReadyRoom.vue'
 import { useAuthStore } from '../stores/auth.js'
@@ -22,14 +22,28 @@ const {
 const { setPhase, sendChatMessage, finishBattleAndJudge } = battle
 const { getCategoryLabel } = lobby
 
-// 주소의 방 번호로 배틀을 시작합니다. 새로고침해도 같은 방으로 다시 들어옵니다.
-watch(() => props.id, (id) => {
-  const room = lobby.findRoom(id)
-  if (!room) return router.replace({ name: 'lobby' })
-  if (battle.currentRoom?.id !== room.id) battle.start(room)
-}, { immediate: true })
+// 실시간 구독 전까지 서버의 대기방 상태를 주기적으로 반영한다.
+const timer = setInterval(async () => {
+  try {
+    await lobby.refresh()
+    if (!lobby.active || lobby.active.id !== props.id) router.replace({ name: 'lobby' })
+  } catch {
+    // 일시적인 조회 실패는 다음 주기에 재시도한다.
+  }
+}, 2500)
 
-onBeforeUnmount(() => battle.leave())
+onBeforeRouteUpdate(to => to.params.id === props.id)
+onBeforeRouteLeave(async () => {
+  if (lobby.busy) {
+    await new Promise(resolve => watch(() => lobby.busy, resolve, { once: true }))
+  }
+  if (!lobby.active || lobby.active.id !== props.id) return true
+  return lobby.leave()
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  battle.stop()
+})
 
 // 새 메시지가 오면 채팅창을 맨 아래로 내립니다.
 const chatContainer = ref(null)

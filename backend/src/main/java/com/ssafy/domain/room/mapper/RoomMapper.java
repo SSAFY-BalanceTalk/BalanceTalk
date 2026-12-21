@@ -12,6 +12,8 @@ import java.util.List;
 public interface RoomMapper {
     List<RoomSummaryResponse> findRooms(@Param("code") String code);
 
+    Room findMemberRoom(@Param("userId") long userId);
+
     Room findRoom(@Param("roomId") long roomId);
 
     String lockActiveRoomStatus(@Param("roomId") long roomId);

@@ -1,5 +1,6 @@
 package com.ssafy.domain.room.service;
 
+import com.ssafy.domain.room.dto.MyRoomResponse;
 import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
@@ -42,6 +43,19 @@ public class RoomServiceImpl implements RoomService {
     @Transactional(readOnly = true)
     public List<RoomSummaryResponse> listRooms() {
         return roomMapper.findRooms(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MyRoomResponse myRoom(long userId) {
+        Room room = roomMapper.findMemberRoom(userId);
+        if (room == null) {
+            return null;
+        }
+        RoomDetailResponse detail = new RoomDetailResponse(room.getId(), room.getCategoryId(), room.getTitle(),
+                room.getStatus(), room.getOpeningSeconds(), room.getDebateSeconds(), room.getClosingSeconds(),
+                memberMapper.findMembers(room.getId()));
+        return new MyRoomResponse(detail, room.getVisibility(), room.getSelectedTopicId(), room.getInviteCode());
     }
 
     @Override

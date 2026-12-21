@@ -6,15 +6,6 @@ import { useAuthStore } from '../stores/auth.js'
 import { useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
 
-// 게임 화면은 로그인해야 들어갈 수 있습니다. 로그인하면 원래 가려던 주소로 이어서 갑니다.
-const loginFirst = (to) => {
-  const auth = useAuthStore()
-  if (auth.isLoggedIn) return true
-  const target = to.fullPath
-  auth.requireLogin(() => router.push(target))
-  return false
-}
-
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -24,36 +15,44 @@ const router = createRouter({
       name: 'battle',
       component: BattleView,
       props: true,
-      // 없는 방이거나 이미 게임 중인 방(남이 만든 방)이면 로비로 돌려보냅니다.
-      beforeEnter: (to) => {
+      beforeEnter: async to => {
         const lobby = useLobbyStore()
         const ui = useUiStore()
-        if (!loginFirst(to)) return { name: 'lobby' }
-        const room = lobby.findRoom(to.params.id)
-        if (!room || (room.status === 'playing' && !room.createdByMe)) {
-          ui.showToast(room ? '이미 게임이 진행 중인 방이에요.' : '존재하지 않는 방이에요.')
+        if (!useAuthStore().isLoggedIn) {
+          ui.openAuthModal('login')
           return { name: 'lobby' }
         }
-        // 초대 링크도 동일한 비밀번호 확인을 거친다.
-        if (!lobby.consumeEntry(room)) {
-          ui.openJoinModal('password', room.id)
-          return { name: 'lobby' }
+        try {
+          if (lobby.active?.id !== to.params.id) await lobby.refresh(true, true)
+          if (lobby.active?.id === to.params.id) return true
+          const room = lobby.rooms.find(r => r.id === to.params.id)
+          if (room && await lobby.enter(room)) return true
+          if (!room) ui.showToast('존재하지 않는 방이에요.')
+        } catch {
+          ui.showToast('방 정보를 불러오지 못했어요.')
         }
+        return { name: 'lobby' }
       },
     },
     {
-      // 초대 링크는 방을 찾은 후 입장 가드로 보낸다.
       path: '/invite/:code',
       name: 'invite',
-      redirect: (to) => {
-        if (!loginFirst(to)) return { name: 'lobby' }
+      component: LobbyView,
+      beforeEnter: async to => {
+        const auth = useAuthStore()
         const lobby = useLobbyStore()
-        const room = lobby.findRoomByInviteCode(to.params.code)
-        if (!room) {
-          useUiStore().showToast('유효하지 않은 초대 코드예요.')
-          return { name: 'lobby' }
+        if (!auth.isLoggedIn) {
+          useUiStore().openAuthModal('login')
+          return true
         }
-        return { name: 'battle', params: { id: room.id } }
+        try {
+          await lobby.refresh(false, true)
+          const room = await lobby.byCode(to.params.code)
+          if (await lobby.enter(room)) return { name: 'battle', params: { id: room.id } }
+        } catch {
+          useUiStore().showToast('초대 코드를 확인하고 다시 시도해 주세요.')
+        }
+        return { name: 'lobby' }
       },
     },
     { path: '/me', name: 'records', component: RecordsView, meta: { requiresAuth: true } },

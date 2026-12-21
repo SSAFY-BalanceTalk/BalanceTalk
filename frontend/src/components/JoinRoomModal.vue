@@ -18,8 +18,8 @@ const room = computed(() => (joinModal.value.mode === 'password' ? lobby.findRoo
 const isCode = computed(() => joinModal.value.mode === 'code')
 
 watch(() => joinModal.value.open, async (open) => {
-  if (!open) return
   value.value = ''
+  if (!open) return
   error.value = ''
   await nextTick()
   inputEl.value?.focus()
@@ -30,26 +30,24 @@ const goIn = (target) => {
   router.push({ name: 'battle', params: { id: target.id } })
 }
 
-const submit = () => {
+const searching = ref(false)
+const submit = async () => {
+  if (searching.value || lobby.busy) return
   error.value = ''
-  if (isCode.value) {
-    const target = lobby.findRoomByInviteCode(value.value)
-    if (!target) return (error.value = '해당 코드의 방을 찾을 수 없어요.')
-    if (target.status === 'playing' && !target.createdByMe) return (error.value = '이미 게임이 진행 중인 방이에요.')
-    if (!lobby.canEnter(target)) {
-      value.value = ''
-      ui.openJoinModal('password', target.id)
-      return nextTick(() => inputEl.value?.focus())
-    }
-    return goIn(target)
-  }
-  if (!room.value) return ui.closeJoinModal()
-  if (!lobby.tryPassword(room.value, value.value)) {
-    error.value = '비밀번호가 맞지 않아요.'
+  searching.value = true
+  try {
+    const target = isCode.value ? await lobby.byCode(value.value) : room.value
+    if (!target) return ui.closeJoinModal()
+    if (target.status !== 'waiting') return (error.value = '이미 게임이 진행 중인 방이에요.')
+    const password = isCode.value ? undefined : value.value
     value.value = ''
-    return inputEl.value?.focus()
+    if (await lobby.enter(target, password)) goIn(target)
+    else await nextTick(() => inputEl.value?.focus())
+  } catch {
+    error.value = '초대 코드를 확인하고 다시 시도해 주세요.'
+  } finally {
+    searching.value = false
   }
-  goIn(room.value)
 }
 
 // 초대 코드는 대문자로 바꾸고, 영문·숫자만 남깁니다.

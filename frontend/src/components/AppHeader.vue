@@ -29,7 +29,8 @@ const goTo = (name) => {
 
 const leaveBattleRoom = () => goTo('lobby')
 
-const logout = () => {
+const logout = async () => {
+  if (route.name === 'battle' && await router.push({ name: 'lobby' })) return
   auth.logout()
   if (route.meta.requiresAuth) router.push({ name: 'lobby' })
 }

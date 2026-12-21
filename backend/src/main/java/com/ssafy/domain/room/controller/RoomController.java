@@ -1,5 +1,6 @@
 package com.ssafy.domain.room.controller;
 
+import com.ssafy.domain.room.dto.MyRoomResponse;
 import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
@@ -37,6 +38,11 @@ public class RoomController {
     @GetMapping
     public List<RoomSummaryResponse> list() {
         return roomService.listRooms();
+    }
+
+    @GetMapping("/me")
+    public MyRoomResponse myRoom(@AuthenticationPrincipal Long userId) {
+        return roomService.myRoom(requireUserId(userId));
     }
 
     @GetMapping("/{roomId}")
