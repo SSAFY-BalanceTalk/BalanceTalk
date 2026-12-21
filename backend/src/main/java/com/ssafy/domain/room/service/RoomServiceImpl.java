@@ -8,9 +8,11 @@ import com.ssafy.domain.room.dto.RoomMemberResponse;
 import com.ssafy.domain.room.dto.RoomResponse;
 import com.ssafy.domain.room.dto.RoomUpdateRequest;
 import com.ssafy.domain.room.dto.RoomSummaryResponse;
+import com.ssafy.domain.room.event.RoomChanged;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
 import com.ssafy.domain.room.model.Room;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -34,7 +36,10 @@ public class RoomServiceImpl implements RoomService {
     private final RoomMapper roomMapper;
     private final RoomMemberMapper memberMapper;
 
-    public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper) {
+    private final ApplicationEventPublisher events;
+
+    public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper, ApplicationEventPublisher events) {
+        this.events = events;
         this.roomMapper = roomMapper;
         this.memberMapper = memberMapper;
     }
@@ -86,6 +91,7 @@ public class RoomServiceImpl implements RoomService {
         }
         roomMapper.updateSettings(roomId, request);
         memberMapper.resetReady(roomId);
+        events.publishEvent(new RoomChanged(roomId, true));
     }
 
     @Override
@@ -93,6 +99,7 @@ public class RoomServiceImpl implements RoomService {
     public void updateReady(long userId, long roomId, boolean ready) {
         lockWaitingRoomForMember(userId, roomId);
         memberMapper.updateReady(roomId, userId, ready);
+        events.publishEvent(new RoomChanged(roomId, false));
     }
 
     private List<RoomMemberResponse> lockWaitingRoomForMember(long userId, long roomId) {
@@ -122,6 +129,7 @@ public class RoomServiceImpl implements RoomService {
             // 2인 방이므로 남은 한 명이 방장이 되고 다시 준비해야 한다.
             memberMapper.makeRemainingMemberHost(roomId);
         }
+        events.publishEvent(new RoomChanged(roomId, true));
     }
 
     // 방 잠금을 기다린 경우에도 직전 입장 트랜잭션이 확정한 좌석을 조회한다.
@@ -156,6 +164,7 @@ public class RoomServiceImpl implements RoomService {
         int seatNo = seats.contains(1) ? 2 : 1;
         memberMapper.insert(roomId, userId, seatNo, false);
         memberMapper.resetReady(roomId);
+        events.publishEvent(new RoomChanged(roomId, true));
         return getRoom(roomId, userId);
     }
 
@@ -178,6 +187,7 @@ public class RoomServiceImpl implements RoomService {
         roomMapper.insert(room);
         String code = issueCode(room.getId());
         memberMapper.insert(room.getId(), userId, 1, true);
+        events.publishEvent(new RoomChanged(room.getId(), true));
 
         String nickname = memberMapper.findNickname(userId);
         return new RoomResponse(room.getId(), userId, room.getCategoryId(), room.getSelectedTopicId(),
@@ -209,7 +219,9 @@ public class RoomServiceImpl implements RoomService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public String inviteCode(long userId, long roomId) {
         requireWaitingHost(userId, roomId);
-        return issueCode(roomId);
+        String code = issueCode(roomId);
+        events.publishEvent(new RoomChanged(roomId, false));
+        return code;
     }
 
     private String issueCode(long roomId) {
@@ -247,6 +259,7 @@ public class RoomServiceImpl implements RoomService {
         }
         roomMapper.updateAccess(roomId, request.visibility(), hash);
         memberMapper.resetReady(roomId);
+        events.publishEvent(new RoomChanged(roomId, true));
     }
 
     private boolean validPassword(String password) {
