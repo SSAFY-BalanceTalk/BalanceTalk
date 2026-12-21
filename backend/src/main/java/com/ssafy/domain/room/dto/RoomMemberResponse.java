@@ -4,6 +4,7 @@ public record RoomMemberResponse(
         Long userId,
         String nickname,
         int seatNo,
+        boolean host,
         boolean ready
 ) {
 

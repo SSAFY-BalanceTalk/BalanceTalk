@@ -6,6 +6,7 @@ public record RoomResponse(
         Long roomId,
         Long hostUserId,
         Long categoryId,
+        Long selectedTopicId,
         String title,
         String visibility,
         String status,

@@ -1,8 +1,61 @@
 package com.ssafy.domain.room.service;
 
+import com.ssafy.domain.room.dto.RoomCreateRequest;
+import com.ssafy.domain.room.dto.RoomMemberResponse;
+import com.ssafy.domain.room.dto.RoomResponse;
+import com.ssafy.domain.room.mapper.RoomMapper;
+import com.ssafy.domain.room.mapper.RoomMemberMapper;
+import com.ssafy.domain.room.model.Room;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @Service
 public class RoomServiceImpl implements RoomService {
+    private final RoomMapper roomMapper;
+    private final RoomMemberMapper memberMapper;
 
+    public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper) {
+        this.roomMapper = roomMapper;
+        this.memberMapper = memberMapper;
+    }
+
+    @Override
+    @Transactional
+    public RoomResponse createPublicRoom(long userId, RoomCreateRequest request) {
+        lockAvailableUser(userId);
+        if (!roomMapper.topicExists(request.categoryId(), request.selectedTopicId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택한 카테고리에 해당 주제가 없습니다.");
+        }
+
+        Room room = new Room();
+        room.setCategoryId(request.categoryId());
+        room.setSelectedTopicId(request.selectedTopicId());
+        room.setTitle(request.title());
+        room.setVisibility("PUBLIC");
+        room.setStatus("WAITING");
+        room.setOpeningSeconds(request.openingSeconds());
+        room.setDebateSeconds(request.debateSeconds());
+        room.setClosingSeconds(request.closingSeconds());
+        roomMapper.insert(room);
+        memberMapper.insert(room.getId(), userId, 1, true);
+
+        String nickname = memberMapper.findNickname(userId);
+        return new RoomResponse(room.getId(), userId, room.getCategoryId(), room.getSelectedTopicId(),
+                room.getTitle(), room.getVisibility(), room.getStatus(), room.getOpeningSeconds(),
+                room.getDebateSeconds(), room.getClosingSeconds(),
+                List.of(new RoomMemberResponse(userId, nickname, 1, true, false)));
+    }
+
+    private void lockAvailableUser(long userId) {
+        if (memberMapper.lockUser(userId) == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "등록된 회원이 필요합니다.");
+        }
+        if (memberMapper.isInAnyRoom(userId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 참여 중인 방이 있습니다.");
+        }
+    }
 }

@@ -1,12 +1,22 @@
 package com.ssafy.domain.room.dto;
 
-public record RoomCreateRequest(
-        String title,
-        Long categoryId,
-        String visibility,
-        int openingSeconds,
-        int debateSeconds,
-        int closingSeconds
-) {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
+public record RoomCreateRequest(
+        @NotBlank @Size(min = 2, max = 30) String title,
+        @NotNull @Positive Long categoryId,
+        @NotNull @Positive Long selectedTopicId,
+        @Positive Integer openingSeconds,
+        @Positive Integer debateSeconds,
+        @Positive Integer closingSeconds
+) {
+    public RoomCreateRequest {
+        title = title == null ? null : title.strip();
+        openingSeconds = openingSeconds == null ? 60 : openingSeconds;
+        debateSeconds = debateSeconds == null ? 180 : debateSeconds;
+        closingSeconds = closingSeconds == null ? 60 : closingSeconds;
+    }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.room.mapper.RoomMapper">
+    <select id="topicExists" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM topics WHERE id = #{topicId} AND category_id = #{categoryId}
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO rooms (
+            category_id, selected_topic_id, title, visibility, status,
+            opening_seconds, debate_seconds, closing_seconds
+        ) VALUES (
+            #{categoryId}, #{selectedTopicId}, #{title}, #{visibility}, #{status},
+            #{openingSeconds}, #{debateSeconds}, #{closingSeconds}
+        )
+    </insert>
+</mapper>
