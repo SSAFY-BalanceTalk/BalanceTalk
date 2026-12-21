@@ -16,6 +16,9 @@ public interface RoomMemberMapper {
 
     List<Integer> findSeats(@Param("roomId") long roomId);
 
+    void updateReady(@Param("roomId") long roomId, @Param("userId") long userId,
+                     @Param("ready") boolean ready);
+
     void resetReady(@Param("roomId") long roomId);
 
     Long lockUser(@Param("userId") long userId);

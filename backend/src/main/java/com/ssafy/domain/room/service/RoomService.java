@@ -12,6 +12,8 @@ public interface RoomService {
 
     RoomDetailResponse getPublicRoom(long roomId);
 
+    void updateReady(long userId, long roomId, boolean ready);
+
     void leaveRoom(long userId, long roomId);
 
     RoomDetailResponse joinPublicRoom(long userId, long roomId);
