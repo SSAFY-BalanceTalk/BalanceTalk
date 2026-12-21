@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.domain.room.mapper.RoomMapper">
+    <sql id="activePublic">
+        r.visibility = 'PUBLIC' AND r.status IN ('WAITING', 'PLAYING') AND r.closed_at IS NULL
+    </sql>
+
+    <select id="findPublicRooms" resultType="com.ssafy.domain.room.dto.RoomSummaryResponse">
+        SELECT r.id AS roomId, r.category_id AS categoryId, r.title, r.status,
+               r.opening_seconds AS openingSeconds, r.debate_seconds AS debateSeconds,
+               r.closing_seconds AS closingSeconds, u.nickname AS hostNickname,
+               (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id) AS memberCount
+        FROM rooms r
+        JOIN room_members h ON h.room_id = r.id AND h.is_host = TRUE
+        JOIN users u ON u.id = h.user_id
+        WHERE <include refid="activePublic"/>
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+
+    <select id="findPublicRoom" resultType="com.ssafy.domain.room.model.Room">
+        SELECT r.id, r.category_id, r.title, r.status, r.opening_seconds, r.debate_seconds, r.closing_seconds
+        FROM rooms r
+        WHERE r.id = #{roomId} AND <include refid="activePublic"/>
+    </select>
+
     <select id="topicExists" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 FROM topics WHERE id = #{topicId} AND category_id = #{categoryId}

@@ -1,10 +1,15 @@
 package com.ssafy.domain.room.mapper;
 
+import com.ssafy.domain.room.dto.RoomMemberResponse;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.List;
+
 @Mapper
 public interface RoomMemberMapper {
+    List<RoomMemberResponse> findMembers(@Param("roomId") long roomId);
+
     Long lockUser(@Param("userId") long userId);
 
     String findNickname(@Param("userId") long userId);
