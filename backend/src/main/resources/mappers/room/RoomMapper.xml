@@ -23,6 +23,17 @@
         WHERE r.id = #{roomId} AND <include refid="activePublic"/>
     </select>
 
+    <select id="lockActiveRoomStatus" resultType="string">
+        SELECT status FROM rooms
+        WHERE id = #{roomId} AND status != 'CLOSED' AND closed_at IS NULL
+        FOR UPDATE
+    </select>
+
+    <update id="closeRoom">
+        UPDATE rooms SET status = 'CLOSED', closed_at = CURRENT_TIMESTAMP
+        WHERE id = #{roomId}
+    </update>
+
     <select id="lockPublicRoomStatus" resultType="string">
         SELECT r.status FROM rooms r
         WHERE r.id = #{roomId} AND <include refid="activePublic"/>

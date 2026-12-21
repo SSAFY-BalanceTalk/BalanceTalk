@@ -9,6 +9,14 @@
         ORDER BY m.seat_no
     </select>
 
+    <delete id="deleteMember">
+        DELETE FROM room_members WHERE room_id = #{roomId} AND user_id = #{userId}
+    </delete>
+
+    <update id="makeRemainingMemberHost">
+        UPDATE room_members SET is_host = TRUE, is_ready = FALSE WHERE room_id = #{roomId}
+    </update>
+
     <select id="findSeats" resultType="int">
         SELECT seat_no FROM room_members WHERE room_id = #{roomId}
     </select>

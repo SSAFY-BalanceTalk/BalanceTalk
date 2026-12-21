@@ -13,6 +13,10 @@ public interface RoomMapper {
 
     Room findPublicRoom(@Param("roomId") long roomId);
 
+    String lockActiveRoomStatus(@Param("roomId") long roomId);
+
+    void closeRoom(@Param("roomId") long roomId);
+
     String lockPublicRoomStatus(@Param("roomId") long roomId);
 
     boolean topicExists(@Param("categoryId") long categoryId, @Param("topicId") long topicId);
