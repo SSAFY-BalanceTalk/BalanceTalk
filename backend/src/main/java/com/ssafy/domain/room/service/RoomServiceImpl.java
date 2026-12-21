@@ -46,7 +46,12 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void leaveRoom(long userId, long roomId) {
+    public void updateReady(long userId, long roomId, boolean ready) {
+        lockWaitingRoomForMember(userId, roomId);
+        memberMapper.updateReady(roomId, userId, ready);
+    }
+
+    private List<RoomMemberResponse> lockWaitingRoomForMember(long userId, long roomId) {
         if (memberMapper.lockUser(userId) == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "등록된 회원이 필요합니다.");
         }
@@ -56,9 +61,16 @@ public class RoomServiceImpl implements RoomService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "참여 중인 방을 찾을 수 없습니다.");
         }
         if (!"WAITING".equals(status)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "대기 중인 방에서만 퇴장할 수 있습니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "대기 중인 방에서만 요청할 수 있습니다.");
         }
 
+        return members;
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveRoom(long userId, long roomId) {
+        List<RoomMemberResponse> members = lockWaitingRoomForMember(userId, roomId);
         memberMapper.deleteMember(roomId, userId);
         if (members.size() == 1) {
             roomMapper.closeRoom(roomId);

@@ -1,7 +1,9 @@
 package com.ssafy.domain.room.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 public record RoomReadyRequest(
-        boolean ready
+        @NotNull Boolean ready
 ) {
 
 }
