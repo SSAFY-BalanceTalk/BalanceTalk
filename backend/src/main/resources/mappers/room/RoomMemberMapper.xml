@@ -9,6 +9,14 @@
         ORDER BY m.seat_no
     </select>
 
+    <select id="findSeats" resultType="int">
+        SELECT seat_no FROM room_members WHERE room_id = #{roomId}
+    </select>
+
+    <update id="resetReady">
+        UPDATE room_members SET is_ready = FALSE WHERE room_id = #{roomId} AND is_ready = TRUE
+    </update>
+
     <select id="lockUser" resultType="long">
         SELECT id FROM users WHERE id = #{userId} FOR UPDATE
     </select>

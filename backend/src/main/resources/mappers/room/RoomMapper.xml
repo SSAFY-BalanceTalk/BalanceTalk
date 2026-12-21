@@ -23,6 +23,12 @@
         WHERE r.id = #{roomId} AND <include refid="activePublic"/>
     </select>
 
+    <select id="lockPublicRoomStatus" resultType="string">
+        SELECT r.status FROM rooms r
+        WHERE r.id = #{roomId} AND <include refid="activePublic"/>
+        FOR UPDATE
+    </select>
+
     <select id="topicExists" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 FROM topics WHERE id = #{topicId} AND category_id = #{categoryId}
