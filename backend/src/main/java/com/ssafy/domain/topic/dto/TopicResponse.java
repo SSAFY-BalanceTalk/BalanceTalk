@@ -1,5 +1,7 @@
 package com.ssafy.domain.topic.dto;
 
+import com.ssafy.domain.topic.model.Topic;
+
 public record TopicResponse(
         Long id,
         Long categoryId,
@@ -8,4 +10,8 @@ public record TopicResponse(
         String sideALabel,
         String sideBLabel
 ) {
+    public static TopicResponse from(Topic topic) {
+        return new TopicResponse(topic.getId(), topic.getCategoryId(), topic.getQuestion(),
+                topic.getAssumptions(), topic.getSideALabel(), topic.getSideBLabel());
+    }
 }
