@@ -10,6 +10,7 @@ import com.ssafy.domain.room.mapper.RoomMemberMapper;
 import com.ssafy.domain.room.model.Room;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -41,6 +42,32 @@ public class RoomServiceImpl implements RoomService {
         return new RoomDetailResponse(room.getId(), room.getCategoryId(), room.getTitle(),
                 room.getStatus(), room.getOpeningSeconds(), room.getDebateSeconds(),
                 room.getClosingSeconds(), memberMapper.findMembers(roomId));
+    }
+
+    // 방 잠금을 기다린 경우에도 직전 입장 트랜잭션이 확정한 좌석을 조회한다.
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RoomDetailResponse joinPublicRoom(long userId, long roomId) {
+        lockAvailableUser(userId);
+        String status = roomMapper.lockPublicRoomStatus(roomId);
+        if (status == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공개방을 찾을 수 없습니다.");
+        }
+        if (!"WAITING".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "대기 중인 방에만 입장할 수 있습니다.");
+        }
+
+        List<Integer> seats = memberMapper.findSeats(roomId);
+        if (seats.size() >= 2) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "방 정원이 가득 찼습니다.");
+        }
+        if (seats.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "방장이 없는 방에는 입장할 수 없습니다.");
+        }
+        int seatNo = seats.contains(1) ? 2 : 1;
+        memberMapper.insert(roomId, userId, seatNo, false);
+        memberMapper.resetReady(roomId);
+        return getPublicRoom(roomId);
     }
 
     @Override

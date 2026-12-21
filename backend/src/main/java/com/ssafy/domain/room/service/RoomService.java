@@ -12,5 +12,7 @@ public interface RoomService {
 
     RoomDetailResponse getPublicRoom(long roomId);
 
+    RoomDetailResponse joinPublicRoom(long userId, long roomId);
+
     RoomResponse createPublicRoom(long userId, RoomCreateRequest request);
 }

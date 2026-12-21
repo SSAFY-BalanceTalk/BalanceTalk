@@ -10,6 +10,10 @@ import java.util.List;
 public interface RoomMemberMapper {
     List<RoomMemberResponse> findMembers(@Param("roomId") long roomId);
 
+    List<Integer> findSeats(@Param("roomId") long roomId);
+
+    void resetReady(@Param("roomId") long roomId);
+
     Long lockUser(@Param("userId") long userId);
 
     String findNickname(@Param("userId") long userId);
