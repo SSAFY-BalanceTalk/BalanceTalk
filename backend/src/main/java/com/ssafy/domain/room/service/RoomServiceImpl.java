@@ -1,8 +1,10 @@
 package com.ssafy.domain.room.service;
 
 import com.ssafy.domain.room.dto.RoomCreateRequest;
+import com.ssafy.domain.room.dto.RoomDetailResponse;
 import com.ssafy.domain.room.dto.RoomMemberResponse;
 import com.ssafy.domain.room.dto.RoomResponse;
+import com.ssafy.domain.room.dto.RoomSummaryResponse;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
 import com.ssafy.domain.room.model.Room;
@@ -21,6 +23,24 @@ public class RoomServiceImpl implements RoomService {
     public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper) {
         this.roomMapper = roomMapper;
         this.memberMapper = memberMapper;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RoomSummaryResponse> listPublicRooms() {
+        return roomMapper.findPublicRooms();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RoomDetailResponse getPublicRoom(long roomId) {
+        Room room = roomMapper.findPublicRoom(roomId);
+        if (room == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공개방을 찾을 수 없습니다.");
+        }
+        return new RoomDetailResponse(room.getId(), room.getCategoryId(), room.getTitle(),
+                room.getStatus(), room.getOpeningSeconds(), room.getDebateSeconds(),
+                room.getClosingSeconds(), memberMapper.findMembers(roomId));
     }
 
     @Override

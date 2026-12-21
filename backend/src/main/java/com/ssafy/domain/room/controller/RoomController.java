@@ -1,10 +1,14 @@
 package com.ssafy.domain.room.controller;
 
 import com.ssafy.domain.room.dto.RoomCreateRequest;
+import com.ssafy.domain.room.dto.RoomDetailResponse;
 import com.ssafy.domain.room.dto.RoomResponse;
+import com.ssafy.domain.room.dto.RoomSummaryResponse;
 import com.ssafy.domain.room.service.RoomService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -21,6 +26,16 @@ public class RoomController {
 
     public RoomController(RoomService roomService) {
         this.roomService = roomService;
+    }
+
+    @GetMapping
+    public List<RoomSummaryResponse> list() {
+        return roomService.listPublicRooms();
+    }
+
+    @GetMapping("/{roomId}")
+    public RoomDetailResponse detail(@PathVariable("roomId") long roomId) {
+        return roomService.getPublicRoom(roomId);
     }
 
     @PostMapping

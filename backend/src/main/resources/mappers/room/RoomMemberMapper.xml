@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.domain.room.mapper.RoomMemberMapper">
+    <select id="findMembers" resultType="com.ssafy.domain.room.dto.RoomMemberResponse">
+        SELECT m.user_id AS userId, u.nickname, m.seat_no AS seatNo, m.is_host AS host, m.is_ready AS ready
+        FROM room_members m
+        JOIN users u ON u.id = m.user_id
+        WHERE m.room_id = #{roomId}
+        ORDER BY m.seat_no
+    </select>
+
     <select id="lockUser" resultType="long">
         SELECT id FROM users WHERE id = #{userId} FOR UPDATE
     </select>
