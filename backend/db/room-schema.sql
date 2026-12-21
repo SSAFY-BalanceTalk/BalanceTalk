@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS rooms (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     category_id BIGINT NOT NULL,
-    selected_topic_id BIGINT NOT NULL,
+    selected_topic_id BIGINT NULL, -- NULL means random selection at game start
     title VARCHAR(30) NOT NULL,
     visibility VARCHAR(10) NOT NULL,
     status VARCHAR(20) NOT NULL,
