@@ -4,6 +4,7 @@ import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
 import com.ssafy.domain.room.dto.RoomMemberResponse;
 import com.ssafy.domain.room.dto.RoomResponse;
+import com.ssafy.domain.room.dto.RoomUpdateRequest;
 import com.ssafy.domain.room.dto.RoomSummaryResponse;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
@@ -42,6 +43,23 @@ public class RoomServiceImpl implements RoomService {
         return new RoomDetailResponse(room.getId(), room.getCategoryId(), room.getTitle(),
                 room.getStatus(), room.getOpeningSeconds(), room.getDebateSeconds(),
                 room.getClosingSeconds(), memberMapper.findMembers(roomId));
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void updateSettings(long userId, long roomId, RoomUpdateRequest request) {
+        List<RoomMemberResponse> members = lockWaitingRoomForMember(userId, roomId);
+        if (members.stream().noneMatch(member -> member.userId() == userId && member.host())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장만 설정을 변경할 수 있습니다.");
+        }
+        validateTopic(request.categoryId(), request.selectedTopicId());
+
+        // 동일한 요청이 재전송된 경우 참가자들의 준비 상태를 유지한다.
+        if (request.equals(roomMapper.findSettings(roomId))) {
+            return;
+        }
+        roomMapper.updateSettings(roomId, request);
+        memberMapper.resetReady(roomId);
     }
 
     @Override
@@ -110,9 +128,7 @@ public class RoomServiceImpl implements RoomService {
     @Transactional
     public RoomResponse createPublicRoom(long userId, RoomCreateRequest request) {
         lockAvailableUser(userId);
-        if (!roomMapper.topicExists(request.categoryId(), request.selectedTopicId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택한 카테고리에 해당 주제가 없습니다.");
-        }
+        validateTopic(request.categoryId(), request.selectedTopicId());
 
         Room room = new Room();
         room.setCategoryId(request.categoryId());
@@ -131,6 +147,15 @@ public class RoomServiceImpl implements RoomService {
                 room.getTitle(), room.getVisibility(), room.getStatus(), room.getOpeningSeconds(),
                 room.getDebateSeconds(), room.getClosingSeconds(),
                 List.of(new RoomMemberResponse(userId, nickname, 1, true, false)));
+    }
+
+    private void validateTopic(long categoryId, Long topicId) {
+        // 랜덤 모드는 게임 시작 시 추첨하므로 지금은 후보가 있는지만 확인한다.
+        if (!roomMapper.hasActiveTopic(categoryId, topicId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, topicId == null
+                    ? "선택한 카테고리에 사용 가능한 주제가 없습니다."
+                    : "선택한 카테고리에서 사용할 수 없는 주제입니다.");
+        }
     }
 
     private void lockAvailableUser(long userId) {

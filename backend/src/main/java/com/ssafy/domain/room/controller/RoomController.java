@@ -4,6 +4,7 @@ import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
 import com.ssafy.domain.room.dto.RoomReadyRequest;
 import com.ssafy.domain.room.dto.RoomResponse;
+import com.ssafy.domain.room.dto.RoomUpdateRequest;
 import com.ssafy.domain.room.dto.RoomSummaryResponse;
 import com.ssafy.domain.room.service.RoomService;
 import jakarta.validation.Valid;
@@ -39,6 +40,14 @@ public class RoomController {
     @GetMapping("/{roomId}")
     public RoomDetailResponse detail(@PathVariable("roomId") long roomId) {
         return roomService.getPublicRoom(roomId);
+    }
+
+    @PutMapping("/{roomId}/settings")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateSettings(@PathVariable("roomId") long roomId,
+                               @AuthenticationPrincipal Long userId,
+                               @Valid @RequestBody RoomUpdateRequest request) {
+        roomService.updateSettings(requireUserId(userId), roomId, request);
     }
 
     @PutMapping("/{roomId}/members/me/ready")

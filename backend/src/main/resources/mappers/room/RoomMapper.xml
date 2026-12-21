@@ -29,6 +29,21 @@
         FOR UPDATE
     </select>
 
+    <select id="findSettings" resultType="com.ssafy.domain.room.dto.RoomUpdateRequest">
+        SELECT title, category_id AS categoryId, selected_topic_id AS selectedTopicId,
+               opening_seconds AS openingSeconds, debate_seconds AS debateSeconds,
+               closing_seconds AS closingSeconds
+        FROM rooms WHERE id = #{roomId}
+    </select>
+
+    <update id="updateSettings">
+        UPDATE rooms
+        SET title = #{settings.title}, category_id = #{settings.categoryId},
+            selected_topic_id = #{settings.selectedTopicId,jdbcType=BIGINT}, opening_seconds = #{settings.openingSeconds},
+            debate_seconds = #{settings.debateSeconds}, closing_seconds = #{settings.closingSeconds}
+        WHERE id = #{roomId}
+    </update>
+
     <update id="closeRoom">
         UPDATE rooms SET status = 'CLOSED', closed_at = CURRENT_TIMESTAMP
         WHERE id = #{roomId}
@@ -40,9 +55,12 @@
         FOR UPDATE
     </select>
 
-    <select id="topicExists" resultType="boolean">
+    <select id="hasActiveTopic" resultType="boolean">
         SELECT EXISTS (
-            SELECT 1 FROM topics WHERE id = #{topicId} AND category_id = #{categoryId}
+            SELECT 1 FROM topics WHERE category_id = #{categoryId} AND status = 'ACTIVE'
+            <if test="topicId != null">
+                AND id = #{topicId}
+            </if>
         )
     </select>
 
@@ -51,7 +69,7 @@
             category_id, selected_topic_id, title, visibility, status,
             opening_seconds, debate_seconds, closing_seconds
         ) VALUES (
-            #{categoryId}, #{selectedTopicId}, #{title}, #{visibility}, #{status},
+            #{categoryId}, #{selectedTopicId,jdbcType=BIGINT}, #{title}, #{visibility}, #{status},
             #{openingSeconds}, #{debateSeconds}, #{closingSeconds}
         )
     </insert>

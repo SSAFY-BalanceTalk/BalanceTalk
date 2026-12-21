@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 public record RoomCreateRequest(
         @NotBlank @Size(min = 2, max = 30) String title,
         @NotNull @Positive Long categoryId,
-        @NotNull @Positive Long selectedTopicId,
+        @Positive Long selectedTopicId,
         @Positive Integer openingSeconds,
         @Positive Integer debateSeconds,
         @Positive Integer closingSeconds
