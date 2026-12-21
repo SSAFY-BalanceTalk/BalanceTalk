@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { categorySeed, roomSeed, topicSeed } from '../data/mockData.js'
+import { categorySeed, roomSeed } from '../data/mockData.js'
 import { fetchCategories, fetchTopicsByCategory } from '../api/topic.js'
 import { useAuthStore } from './auth.js'
 import { useUiStore } from './ui.js'
@@ -40,9 +40,10 @@ export const useLobbyStore = defineStore('lobby', () => {
   // 방 만들기 폼 (주제를 불러온 뒤 카테고리를 맞추므로 먼저 선언합니다)
   const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 20, step2: 120, step3: 30 })
 
-  // 로그인 전에는 목업을 보여 주고, 로그인하면 백엔드 데이터로 바꿉니다. (주제 API는 로그인이 필요해요)
+  // 카테고리: 로그인 전에는 로비 필터용 목업을 보여 주고, 로그인하면 백엔드 데이터로 바꿉니다.
+  // 주제: 백엔드에서 받은 것만 씁니다. 목업으로 채우지 않아서, 불러오기에 실패하면 빈 목록이 보여요.
   const categories = ref(structuredClone(categorySeed))
-  const topics = ref(structuredClone(topicSeed)) // { [카테고리 키]: [주제] }
+  const topics = ref({}) // { [카테고리 키]: [주제] }
   const rooms = ref(structuredClone(roomSeed)) // 방은 아직 목업 (room API 연결 전)
 
   // 카테고리 목록과 카테고리별 주제를 한 번에 불러옵니다. 주제가 수십 개라 미리 다 받아 둡니다.
@@ -72,7 +73,7 @@ export const useLobbyStore = defineStore('lobby', () => {
       loadTopicCatalog()
     } else {
       categories.value = structuredClone(categorySeed)
-      topics.value = structuredClone(topicSeed)
+      topics.value = {}
       isTopicsLoaded.value = false
     }
   }, { immediate: true })
