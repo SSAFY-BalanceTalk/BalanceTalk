@@ -2,19 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { categorySeed, roomSeed } from '../data/mockData.js'
 import { fetchCategories, fetchTopicsByCategory } from '../api/topic.js'
+import { CATEGORY_META } from '../utils/category.js'
 import { useAuthStore } from './auth.js'
 import { useUiStore } from './ui.js'
 
-// DB 카테고리 이름 → 화면에서 쓰는 키와 이모지.
-// 방·카드 목업과 카드 아트(claimArt.js)가 'love' 같은 문자열 키를 쓰기 때문에 키는 그대로 둡니다.
-const CATEGORY_META = {
-  '연애': { key: 'love', emoji: '💙' },
-  '일상': { key: 'daily', emoji: '📘' },
-  'if': { key: 'if', emoji: '🏠' },
-  '직장/학교': { key: 'work', emoji: '🎓' },
-  '음식': { key: 'food', emoji: '🍲' },
-  '매운맛': { key: 'spicy', emoji: '🔥' },
-}
 const ALL_CATEGORY = { id: 'all', label: '🌐 전체' }
 
 const toCategory = (c) => {

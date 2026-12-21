@@ -1,5 +1,5 @@
 <script setup>
-import { watch } from 'vue'
+import { onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import ClaimArt from '../components/ClaimArt.vue'
@@ -10,11 +10,15 @@ import { useLobbyStore } from '../stores/lobby.js'
 
 const router = useRouter()
 const { currentUser, isLoggedIn } = storeToRefs(useAuthStore())
-const { selectedCardDetail, collectedCards } = storeToRefs(useCardStore())
+const cardStore = useCardStore()
+const { selectedCardDetail, collectedCards } = storeToRefs(cardStore)
 const { getCategoryLabel } = useLobbyStore()
 
 // 로그아웃하면 로비로 돌아갑니다.
 watch(isLoggedIn, (loggedIn) => { if (!loggedIn) router.replace({ name: 'lobby' }) })
+
+// 카드는 서버가 판정 뒤에 저장하므로, 도감에 들어올 때마다 최신 목록을 다시 불러옵니다.
+onMounted(() => { if (isLoggedIn.value) cardStore.loadMyCards() })
 
 const frameClass = {
   legend: 'border-2 border-[#C9A227] bg-gradient-to-b from-[#FFF4D2] to-white',
@@ -89,7 +93,7 @@ const rarityBadge = {
                 class="group flex flex-col overflow-hidden rounded-2xl p-2 text-left shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-lift">
 
                 <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-beige-200">
-                    <ClaimArt :text="card.claim" :category="card.category" class="transition duration-500 group-hover:scale-105" />
+                    <ClaimArt :text="card.claim" :category="card.category" :image-url="card.imageUrl" class="transition duration-500 group-hover:scale-105" />
                     <div v-if="getRarity(card.score).key !== 'normal'" :class="'holo-' + getRarity(card.score).key" class="holo pointer-events-none absolute inset-0"></div>
 
                     <span class="badge absolute left-2.5 top-2.5 bg-beige-900/75 text-beige-50 backdrop-blur-sm">

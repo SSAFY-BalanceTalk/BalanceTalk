@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { buildClaimArt } from '../utils/claimArt.js'
 
 const props = defineProps({
@@ -7,7 +7,13 @@ const props = defineProps({
   category: { type: String, default: '' },
   side: { type: String, default: '' }, // 'A' | 'B' | ''
   showMotif: { type: Boolean, default: true },
+  imageUrl: { type: String, default: null }, // 카드 이미지가 있으면 그림 대신 보여 줍니다
 })
+
+// 이미지가 없거나 불러오지 못하면 주장 문구로 만든 그림을 보여 줍니다.
+const imageFailed = ref(false)
+watch(() => props.imageUrl, () => { imageFailed.value = false })
+const showImage = computed(() => !!props.imageUrl && !imageFailed.value)
 
 let uid = 0
 const id = `ca-${Math.random().toString(36).slice(2, 8)}-${uid++}`
@@ -36,7 +42,8 @@ const starPath = (x, y, r) =>
 </script>
 
 <template>
-<svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" class="block h-full w-full select-none" role="img" :aria-label="text">
+<img v-if="showImage" :src="imageUrl" :alt="text" @error="imageFailed = true" class="block h-full w-full select-none object-cover" />
+<svg v-else viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" class="block h-full w-full select-none" role="img" :aria-label="text">
     <defs>
         <linearGradient :id="`${id}-bg`" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" :stop-color="art.palette.bg[0]" />
