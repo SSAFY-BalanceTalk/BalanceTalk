@@ -44,6 +44,30 @@ public class RoomServiceImpl implements RoomService {
                 room.getClosingSeconds(), memberMapper.findMembers(roomId));
     }
 
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveRoom(long userId, long roomId) {
+        if (memberMapper.lockUser(userId) == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "등록된 회원이 필요합니다.");
+        }
+        String status = roomMapper.lockActiveRoomStatus(roomId);
+        List<RoomMemberResponse> members = status == null ? List.of() : memberMapper.findMembers(roomId);
+        if (members.stream().noneMatch(member -> member.userId() == userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "참여 중인 방을 찾을 수 없습니다.");
+        }
+        if (!"WAITING".equals(status)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "대기 중인 방에서만 퇴장할 수 있습니다.");
+        }
+
+        memberMapper.deleteMember(roomId, userId);
+        if (members.size() == 1) {
+            roomMapper.closeRoom(roomId);
+        } else {
+            // 2인 방이므로 남은 한 명이 방장이 되고 다시 준비해야 한다.
+            memberMapper.makeRemainingMemberHost(roomId);
+        }
+    }
+
     // 방 잠금을 기다린 경우에도 직전 입장 트랜잭션이 확정한 좌석을 조회한다.
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)

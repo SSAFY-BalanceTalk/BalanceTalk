@@ -12,6 +12,8 @@ public interface RoomService {
 
     RoomDetailResponse getPublicRoom(long roomId);
 
+    void leaveRoom(long userId, long roomId);
+
     RoomDetailResponse joinPublicRoom(long userId, long roomId);
 
     RoomResponse createPublicRoom(long userId, RoomCreateRequest request);
