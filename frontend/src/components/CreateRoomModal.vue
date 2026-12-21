@@ -1,13 +1,13 @@
 <script setup>
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth.js'
+import { watch } from 'vue'
 import { STEP_OPTIONS, useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
 
 const router = useRouter()
 const lobby = useLobbyStore()
-const auth = useAuthStore()
+const { editing } = storeToRefs(lobby)
 const { isCreateModalOpen } = storeToRefs(useUiStore())
 const { categories, newRoomForm, newRoomError, formattedNewRoomTotalTime } = storeToRefs(lobby)
 const { getTopicsByCategory } = lobby
@@ -24,11 +24,14 @@ const selectTopicMode = (mode) => {
   }
 }
 
-const createRoom = () => {
-  if (newRoomError.value) return
-  const room = lobby.createRoom(auth.currentUser.nickname)
+watch(isCreateModalOpen, open => {
+  if (!open) newRoomForm.value.password = ''
+})
+const createRoom = async () => {
+  if (newRoomError.value || !await lobby.saveForm()) return
   isCreateModalOpen.value = false
-  router.push({ name: 'battle', params: { id: room.id } })
+  if (editing.value === 'create') router.push({ name: 'battle', params: { id: lobby.active.id } })
+  else useUiStore().showToast('방 설정을 저장했어요.')
 }
 
 const stepFields = [
@@ -44,8 +47,8 @@ const stepFields = [
     <div class="modal-panel max-w-md">
         <div class="modal-header">
             <div>
-                <h3 class="text-lg font-black tracking-tight text-beige-900">방 만들기</h3>
-                <p class="text-xs text-beige-600">주제와 단계별 시간을 정해 주세요.</p>
+                <h3 class="text-lg font-black tracking-tight text-beige-900">{{ editing === 'create' ? '방 만들기' : editing === 'settings' ? '방 설정' : '공개 설정' }}</h3>
+                <p class="text-xs text-beige-600">{{ editing === 'access' ? '공개 여부와 입장 비밀번호를 설정하세요.' : '주제와 단계별 시간을 정해 주세요.' }}</p>
             </div>
             <button @click="isCreateModalOpen = false" class="icon-btn" aria-label="닫기">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
@@ -53,9 +56,10 @@ const stepFields = [
         </div>
 
         <div class="space-y-5 px-6 py-5">
+            <template v-if="editing !== 'access'">
             <div>
                 <label for="room-title" class="field-label">방 제목</label>
-                <input id="room-title" v-model="newRoomForm.title" type="text" placeholder="예) 논리로 찢어드립니다" class="field">
+                <input maxlength="30" id="room-title" v-model="newRoomForm.title" type="text" placeholder="예) 논리로 찢어드립니다" class="field">
             </div>
 
             <div>
@@ -118,7 +122,8 @@ const stepFields = [
                 </div>
             </div>
 
-            <div>
+            </template>
+            <div v-if="editing !== 'settings'">
                 <span class="field-label">공개 설정</span>
                 <div class="grid grid-cols-2 rounded-full bg-beige-200/70 p-1 text-xs font-bold">
                     <button
@@ -144,13 +149,13 @@ const stepFields = [
                     maxlength="20"
                     placeholder="입장 비밀번호 (4자 이상)"
                     class="field mt-2">
-                <p v-if="newRoomForm.isPrivate && newRoomForm.password && newRoomError" class="mt-1.5 text-[11px] font-bold text-clay-600">{{ newRoomError }}</p>
+                <p v-if="newRoomError" class="mt-1.5 text-[11px] font-bold text-clay-600">{{ newRoomError }}</p>
                 <p class="mt-2 text-[11px] text-beige-500">
                     {{ newRoomForm.isPrivate ? '목록에 표시되며 초대 코드나 링크로 입장할 때도 비밀번호가 필요해요.' : '방을 만들면 초대 코드가 생겨요. 준비 화면에서 복사해 친구에게 보내세요.' }}
                 </p>
             </div>
 
-            <div>
+            <div v-if="editing !== 'access'">
                 <div class="mb-1.5 flex items-center justify-between">
                     <span class="field-label mb-0">단계별 시간</span>
                     <span class="badge bg-olive-600/10 text-olive-700">총 {{ formattedNewRoomTotalTime }}</span>
@@ -169,9 +174,10 @@ const stepFields = [
             </div>
         </div>
 
+        <p v-if="editing === 'settings' && newRoomError" class="px-6 text-sm text-clay-600">{{ newRoomError }}</p>
         <div class="flex gap-2 border-t border-beige-200 bg-beige-100/50 px-6 py-4">
             <button @click="isCreateModalOpen = false" class="btn btn-lg btn-soft flex-1 rounded-xl">취소</button>
-            <button @click="createRoom" :disabled="!!newRoomError" :title="newRoomError" class="btn btn-lg btn-primary flex-[2] rounded-xl">생성하고 입장</button>
+            <button @click="createRoom" :disabled="!!newRoomError || lobby.busy" :title="newRoomError" class="btn btn-lg btn-primary flex-[2] rounded-xl">{{ editing === 'create' ? '생성하고 입장' : '저장하기' }}</button>
         </div>
     </div>
 </div>

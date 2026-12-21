@@ -1,6 +1,7 @@
+import * as api from '../api/room.js'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { categorySeed, roomSeed } from '../data/mockData.js'
+import { categorySeed } from '../data/mockData.js'
 import { fetchCategories, fetchTopicsByCategory } from '../api/topic.js'
 import { CATEGORY_META } from '../utils/category.js'
 import { useAuthStore } from './auth.js'
@@ -17,7 +18,7 @@ const toCategory = (c) => {
   }
 }
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 헷갈리는 0·O·1·I는 뺍니다
+
 export const INVITE_CODE_LENGTH = 6
 
 export const STEP_OPTIONS = {
@@ -29,13 +30,32 @@ export const STEP_OPTIONS = {
 // 카테고리, 주제, 대전방 목록과 방 만들기
 export const useLobbyStore = defineStore('lobby', () => {
   // 방 만들기 폼 (주제를 불러온 뒤 카테고리를 맞추므로 먼저 선언합니다)
-  const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 20, step2: 120, step3: 30 })
+  const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 60, step2: 180, step3: 60 })
 
   // 카테고리: 로그인 전에는 로비 필터용 목업을 보여 주고, 로그인하면 백엔드 데이터로 바꿉니다.
   // 주제: 백엔드에서 받은 것만 씁니다. 목업으로 채우지 않아서, 불러오기에 실패하면 빈 목록이 보여요.
   const categories = ref(structuredClone(categorySeed))
   const topics = ref({}) // { [카테고리 키]: [주제] }
-  const rooms = ref(structuredClone(roomSeed)) // 방은 아직 목업 (room API 연결 전)
+  const summaries = ref([])
+  const current = ref(null)
+  const busy = ref(false)
+  const editing = ref(null)
+  const inviteTarget = ref(null)
+  const categoryKey = id => categories.value.find(c => c.apiId === id)?.id ?? String(id)
+  const mapRoom = r => ({
+    id: String(r.roomId), title: r.title, category: categoryKey(r.categoryId),
+    host: r.hostNickname ?? '', players: r.memberCount, status: r.status.toLowerCase(),
+    isPrivate: r.visibility === 'PRIVATE',
+    phaseConfig: { step1: r.openingSeconds, step2: r.debateSeconds, step3: r.closingSeconds },
+    timeLimit: [r.openingSeconds, r.debateSeconds, r.closingSeconds].map(n => n + '초').join('/'),
+  })
+  const rooms = computed(() => summaries.value.map(mapRoom))
+  const active = computed(() => {
+    const data = current.value
+    if (!data?.room) return null
+    return { ...mapRoom({ ...data.room, visibility: data.visibility }), members: data.room.members,
+      inviteCode: data.inviteCode, topicId: data.selectedTopicId }
+  })
 
   // 카테고리 목록과 카테고리별 주제를 한 번에 불러옵니다. 주제가 수십 개라 미리 다 받아 둡니다.
   const isTopicsLoaded = ref(false)
@@ -58,11 +78,16 @@ export const useLobbyStore = defineStore('lobby', () => {
     }
   }
 
+  let revision = 0
   const auth = useAuthStore()
   watch(() => auth.isLoggedIn, (loggedIn) => {
     if (loggedIn) {
       loadTopicCatalog()
     } else {
+      revision++
+      current.value = null
+      summaries.value = []
+      inviteTarget.value = null
       categories.value = structuredClone(categorySeed)
       topics.value = {}
       isTopicsLoaded.value = false
@@ -93,59 +118,75 @@ export const useLobbyStore = defineStore('lobby', () => {
 
   const getCategoryLabel = (catId) => categories.value.find((c) => c.id === catId)?.label ?? catId
   const getTopicsByCategory = (catId) => topics.value[catId] || []
-  const findTopic = (topicId) => Object.values(topics.value).flat().find((t) => t.id === topicId) ?? null
-  const findRoom = (roomId) => rooms.value.find((r) => r.id === String(roomId)) ?? null
-
-  // 초대 코드
-  const normalizeCode = (code) => String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
-  const findRoomByInviteCode = (code) => {
-    const c = normalizeCode(code)
-    return c ? rooms.value.find((r) => r.inviteCode === c) ?? null : null
-  }
-  const generateInviteCode = () => {
-    let code
-    do {
-      code = Array.from({ length: INVITE_CODE_LENGTH }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')
-    } while (findRoomByInviteCode(code))
-    return code
-  }
-  // 방장이 새 코드를 만들면 예전 코드는 더 이상 쓸 수 없습니다.
-  const regenerateInviteCode = (room) => {
-    room.inviteCode = generateInviteCode()
-    return room.inviteCode
+  const findRoom = id => rooms.value.find(r => r.id === String(id)) ?? (inviteTarget.value?.id === String(id) ? inviteTarget.value : null)
+  let loading = false
+  async function refresh(list = false, force = false) {
+    if (!auth.isLoggedIn || (!force && (loading || busy.value))) return
+    const version = ++revision
+    loading = true
+    try {
+      const [mine, rows] = await Promise.all([api.myRoom(), list ? api.listRooms() : null])
+      if (version !== revision) return
+      current.value = mine || null
+      if (rows) summaries.value = rows
+    } finally {
+      loading = false
+    }
   }
 
-  // 목업에서 비밀번호 확인 결과는 한 번의 화면 이동에만 사용한다.
-  let verifiedRoomId = null
-  const canEnter = (room) => !room.isPrivate || room.createdByMe
-  const consumeEntry = (room) => {
-    const allowed = canEnter(room) || verifiedRoomId === room.id
-    verifiedRoomId = null
-    return allowed
-  }
-  const tryPassword = (room, password) => {
-    if (!room.password || room.password !== String(password)) return false
-    verifiedRoomId = room.id
-    return true
-  }
-
-  // 방에 정해진 주제가 없으면 카테고리 안에서 랜덤으로 뽑아 방에 고정합니다.
-  const resolveRoomTopic = (room) => {
-    const fixed = findTopic(room.topicId || room.drawnTopicId)
-    if (fixed) return fixed
-    const pool = getTopicsByCategory(room.category)
-    const drawn = pool[Math.floor(Math.random() * pool.length)]
-    if (drawn) room.drawnTopicId = drawn.id
-    return drawn || { id: '', sideA: '찬성 측 주장', sideB: '반대 측 주장' }
+  async function mutate(action) {
+    if (busy.value) return false
+    busy.value = true
+    revision++
+    try {
+      await action()
+      return true
+    } catch (error) {
+      useUiStore().showToast(api.roomError(error))
+      return false
+    } finally {
+      busy.value = false
+    }
   }
 
-  // 방 만들기
+  async function enter(room, password) {
+    if (active.value?.id === room.id) return true
+    if (room.isPrivate && !password) {
+      inviteTarget.value = room
+      useUiStore().openJoinModal('password', room.id)
+      return false
+    }
+    return mutate(async () => {
+      const detail = await api.joinRoom(room.id, password)
+      current.value = { room: detail, visibility: room.isPrivate ? 'PRIVATE' : 'PUBLIC' }
+    })
+  }
 
-  const PASSWORD_MIN = 4
+  async function byCode(code) {
+    const normalized = String(code).trim().toUpperCase()
+    if (!/^[A-Z0-9]{6}$/.test(normalized)) throw new Error('invalid code')
+    return mapRoom(await api.findInvite(normalized))
+  }
+
+  function openForm(mode = 'create') {
+    editing.value = mode
+    const r = active.value
+    newRoomForm.value = mode === 'create'
+      ? { title: '', category: categories.value[1]?.id, topicMode: 'random', topicId: null,
+          isPrivate: false, password: '', step1: 60, step2: 180, step3: 60 }
+      : { title: r.title, category: r.category, topicMode: r.topicId ? 'pick' : 'random',
+          topicId: r.topicId, isPrivate: r.isPrivate, password: '', ...r.phaseConfig }
+    useUiStore().isCreateModalOpen = true
+  }
+
   const newRoomError = computed(() => {
     const f = newRoomForm.value
-    if (f.topicMode === 'pick' && !f.topicId) return '주제를 골라 주세요.'
-    if (f.isPrivate && f.password.trim().length < PASSWORD_MIN) return `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`
+    if (editing.value !== 'access') {
+      if (!isTopicsLoaded.value || !getTopicsByCategory(f.category).length) return '주제가 있는 카테고리를 선택해 주세요.'
+      if (f.title.trim().length < 2 || f.title.trim().length > 30) return '방 제목은 2~30자로 입력해 주세요.'
+      if (f.topicMode === 'pick' && !f.topicId) return '주제를 골라 주세요.'
+    }
+    if (editing.value !== 'settings' && f.isPrivate && f.password.trim().length < 4) return '비밀번호는 4자 이상이어야 해요.'
     return ''
   })
 
@@ -157,37 +198,47 @@ export const useLobbyStore = defineStore('lobby', () => {
     return s > 0 ? `${m}분 ${s}초` : `${m}분`
   })
 
-  const createRoom = (hostNickname) => {
-    const form = newRoomForm.value
-    let id
-    do { id = String(1043 + Math.floor(Math.random() * 900)) } while (findRoom(id))
-    const room = {
-      id,
-      category: form.category,
-      status: 'waiting',
-      title: form.title.trim() || '1대1 논리 배틀방',
-      topicMode: form.topicMode,
-      topicId: form.topicMode === 'pick' ? form.topicId : null,
-      host: hostNickname,
-      createdByMe: true,
-      players: 1,
-      isPrivate: form.isPrivate,
-      password: form.isPrivate ? form.password.trim() : null,
-      inviteCode: generateInviteCode(),
-      timeLimit: `${form.step1}초/${form.step2}초/${form.step3}초`,
-      phaseConfig: { step1: form.step1, step2: form.step2, step3: form.step3 },
+  const saveForm = () => mutate(async () => {
+    const f = newRoomForm.value
+    const settings = {
+      title: f.title.trim(), categoryId: categories.value.find(c => c.id === f.category)?.apiId,
+      selectedTopicId: f.topicMode === 'pick' ? f.topicId : null,
+      openingSeconds: f.step1, debateSeconds: f.step2, closingSeconds: f.step3,
     }
-    rooms.value.unshift(room)
-    form.title = ''
-    form.password = ''
-    return room
-  }
+    const access = { visibility: f.isPrivate ? 'PRIVATE' : 'PUBLIC', password: f.isPrivate ? f.password : null }
+    if (editing.value === 'create') {
+      const room = await api.createRoom({ ...settings, ...access })
+      current.value = { room, visibility: room.visibility, inviteCode: room.inviteCode, selectedTopicId: room.selectedTopicId }
+    } else {
+      if (editing.value === 'access') await api.access(active.value.id, access)
+      else await api.settings(active.value.id, settings)
+      await refresh(false, true)
+    }
+    f.password = ''
+  })
+
+  const ready = value => mutate(async () => {
+    await api.setReady(active.value.id, value)
+    await refresh(false, true)
+  })
+  const renew = () => mutate(async () => {
+    const code = await api.renew(active.value.id)
+    current.value.inviteCode = code
+  })
+  const leave = () => mutate(async () => {
+    try {
+      await api.leaveRoom(active.value.id)
+    } catch (error) {
+      if (error.response?.status !== 404) throw error
+    }
+    current.value = null
+  })
 
   return {
     categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
-    getCategoryLabel, getTopicsByCategory, findTopic, findRoom, resolveRoomTopic,
-    findRoomByInviteCode, regenerateInviteCode, canEnter, consumeEntry, tryPassword,
-    newRoomForm, newRoomError, formattedNewRoomTotalTime, createRoom,
+    getCategoryLabel, getTopicsByCategory, findRoom, active, busy, editing, refresh, enter, byCode,
+    openForm, saveForm, ready, renew, leave,
+    newRoomForm, newRoomError, formattedNewRoomTotalTime,
   }
 })

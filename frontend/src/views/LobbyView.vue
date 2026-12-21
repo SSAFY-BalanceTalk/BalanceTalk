@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch, ref, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
@@ -8,7 +8,6 @@ import { useUiStore } from '../stores/ui.js'
 
 const router = useRouter()
 const lobby = useLobbyStore()
-const { isCreateModalOpen } = storeToRefs(useUiStore())
 const { selectedCategory, searchQuery, onlyWaiting, excludePrivate, categories, rooms, filteredRooms } = storeToRefs(lobby)
 const { getCategoryLabel, resetFilters } = lobby
 
@@ -25,12 +24,23 @@ const ui = useUiStore()
 const auth = useAuthStore()
 
 // 방 만들기·코드 입장·방 입장은 로그인해야 할 수 있어요.
-const openCreate = () => auth.requireLogin(() => { isCreateModalOpen.value = true })
+const openCreate = () => auth.requireLogin(() => lobby.openForm())
 const openCodeJoin = () => auth.requireLogin(() => ui.openJoinModal('code'))
-const enterRoom = (room) => auth.requireLogin(() => {
-  if (!lobby.canEnter(room)) return ui.openJoinModal('password', room.id)
-  router.push({ name: 'battle', params: { id: room.id } })
+const enterRoom = room => auth.requireLogin(async () => {
+  if (await lobby.enter(room)) router.push({ name: 'battle', params: { id: room.id } })
 })
+const failed = ref(false)
+const refresh = async () => {
+  try {
+    await lobby.refresh(true)
+    failed.value = false
+  } catch {
+    failed.value = true
+  }
+}
+watch(() => auth.isLoggedIn, refresh, { immediate: true })
+const timer = setInterval(refresh, 5000)
+onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
@@ -120,8 +130,12 @@ const enterRoom = (room) => auth.requireLogin(() => {
             </div>
         </div>
 
-        <!-- 빈 상태 -->
-        <div v-if="filteredRooms.length === 0" class="rounded-3xl border border-dashed border-beige-300 bg-beige-100/50 px-6 py-14 text-center">
+        <button v-if="lobby.active" class="btn btn-md btn-outline mb-4" @click="enterRoom(lobby.active)">
+            참여 중인 방으로 돌아가기 · {{ lobby.active.title }}
+        </button>
+        <p v-if="!auth.isLoggedIn" class="py-10 text-center">로그인하면 대기방 목록을 볼 수 있어요.</p>
+        <button v-else-if="failed" class="btn btn-outline" @click="refresh">방 목록 다시 불러오기</button>
+        <div v-else-if="filteredRooms.length === 0" class="rounded-3xl border border-dashed border-beige-300 bg-beige-100/50 px-6 py-14 text-center">
             <p class="text-3xl">🫥</p>
             <p class="mt-3 font-extrabold text-beige-900">조건에 맞는 방이 없어요</p>
             <p class="mt-1 text-sm text-beige-600">필터를 바꾸거나 직접 방을 만들어 보세요.</p>
@@ -182,9 +196,9 @@ const enterRoom = (room) => auth.requireLogin(() => {
                     </div>
                     <button
                         v-if="room.status === 'waiting'"
-                        @click="enterRoom(room)"
+                        :disabled="lobby.busy || (room.players >= 2 && lobby.active?.id !== room.id)" @click="enterRoom(room)"
                         class="btn btn-md btn-primary shrink-0">
-                        <svg v-if="room.isPrivate && !lobby.canEnter(room)" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3" /></svg>
+                        <svg v-if="room.isPrivate" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3" /></svg>
                         입장하기
                     </button>
                     <span v-else class="btn btn-md shrink-0 cursor-default bg-beige-100 text-beige-500">

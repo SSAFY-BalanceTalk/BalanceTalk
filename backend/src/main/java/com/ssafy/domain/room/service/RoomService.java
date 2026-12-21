@@ -1,5 +1,6 @@
 package com.ssafy.domain.room.service;
 
+import com.ssafy.domain.room.dto.MyRoomResponse;
 import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
@@ -11,6 +12,8 @@ import java.util.List;
 
 public interface RoomService {
     List<RoomSummaryResponse> listRooms();
+
+    MyRoomResponse myRoom(long userId);
 
     RoomDetailResponse getRoom(long roomId, Long userId);
 

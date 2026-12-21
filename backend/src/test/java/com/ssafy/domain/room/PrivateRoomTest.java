@@ -31,6 +31,19 @@ class PrivateRoomTest extends RoomApiTestSupport {
     }
 
     @Test
+    void onlyHostReceivesInviteAndTopicWhenRestoringMembership() throws Exception {
+        db.execute("UPDATE rooms SET status='WAITING', invite_code='ABC123', selected_topic_id=71 WHERE id=2");
+        mvc.perform(get("/api/rooms/me").with(asUser(2)))
+                .andExpect(jsonPath("$.inviteCode").value("ABC123"))
+                .andExpect(jsonPath("$.selectedTopicId").value(71));
+        mvc.perform(get("/api/rooms/me").with(asUser(3)))
+                .andExpect(jsonPath("$.room.roomId").value(2))
+                .andExpect(jsonPath("$.inviteCode").doesNotExist())
+                .andExpect(jsonPath("$.selectedTopicId").doesNotExist());
+        mvc.perform(get("/api/rooms/me").with(asUser(6))).andExpect(content().string(""));
+    }
+
+    @Test
     void codeLocatesRoomButCannotReplacePassword() throws Exception {
         mvc.perform(create("abc")).andExpect(status().isBadRequest());
         mvc.perform(create("secret")).andExpect(status().isCreated())

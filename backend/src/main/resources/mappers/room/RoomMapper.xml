@@ -18,6 +18,15 @@
         ORDER BY r.created_at DESC, r.id DESC
     </select>
 
+    <select id="findMemberRoom" resultType="com.ssafy.domain.room.model.Room">
+        SELECT r.id, r.visibility, r.category_id, r.title, r.status,
+               r.opening_seconds, r.debate_seconds, r.closing_seconds,
+               CASE WHEN m.is_host THEN r.selected_topic_id END AS selectedTopicId,
+               CASE WHEN m.is_host THEN r.invite_code END AS inviteCode
+        FROM rooms r JOIN room_members m ON m.room_id = r.id
+        WHERE m.user_id = #{userId} AND <include refid="activeRoom"/>
+    </select>
+
     <select id="findRoom" resultType="com.ssafy.domain.room.model.Room">
         SELECT r.id, r.visibility, r.password_hash, r.invite_code, r.category_id, r.title, r.status, r.opening_seconds, r.debate_seconds, r.closing_seconds
         FROM rooms r

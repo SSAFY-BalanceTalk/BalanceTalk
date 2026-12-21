@@ -16,7 +16,7 @@ const { getCategoryLabel } = lobby
 const ui = useUiStore()
 const {
   currentRoom, battleTopic, phaseDurations, stage,
-  opponentJoined, opponentReady, meReady, isHost, canStart, opponentName,
+  opponentJoined, opponentReady, meReady, isHost, opponentName,
 } = storeToRefs(battle)
 
 const revealed = computed(() => stage.value !== 'waiting')
@@ -34,8 +34,8 @@ const copy = async (kind) => {
     ui.showToast('복사하지 못했어요. 직접 선택해서 복사해 주세요.')
   }
 }
-const renewCode = () => {
-  lobby.regenerateInviteCode(currentRoom.value)
+const renewCode = async () => {
+  if (!await lobby.renew()) return
   ui.showToast('새 초대 코드를 만들었어요. 예전 코드는 더 이상 쓸 수 없어요.')
 }
 
@@ -47,9 +47,9 @@ const steps = computed(() => [
 
 const guideText = computed(() => {
   if (stage.value === 'reveal') return '주제가 공개됐어요. 곧 1단계가 시작됩니다!'
-  if (!opponentJoined.value) return '상대가 들어오면 게임을 시작할 수 있어요.'
-  if (isHost.value) return opponentReady.value ? '모두 준비됐어요. 시작하면 주제가 공개됩니다.' : '상대가 준비하는 중이에요.'
-  return meReady.value ? '방장이 시작하면 주제가 공개됩니다.' : '준비 완료를 누르면 방장이 게임을 시작할 수 있어요.'
+  if (!opponentJoined.value) return '상대가 입장하면 두 사람의 준비 상태를 확인할 수 있어요.'
+  if (!meReady.value) return '준비가 되면 준비 완료를 눌러 주세요.'
+  return opponentReady.value ? '두 사람 모두 준비됐어요.' : '상대가 준비하는 중이에요.'
 })
 </script>
 
@@ -71,6 +71,11 @@ const guideText = computed(() => {
         </div>
     </div>
 
+    <div v-if="isHost" class="flex flex-wrap justify-center gap-2">
+        <button class="btn btn-sm btn-outline" @click="lobby.openForm('settings')">방 설정</button>
+        <button class="btn btn-sm btn-outline" @click="lobby.openForm('access')">공개 설정</button>
+        <button v-if="!currentRoom.inviteCode" class="btn btn-sm btn-outline" @click="renewCode">초대 코드 발급</button>
+    </div>
     <!-- 초대 코드 -->
     <div v-if="isHost && stage === 'waiting' && currentRoom.inviteCode" class="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-beige-200 bg-white/70 px-4 py-3 shadow-card">
         <span class="text-xs font-bold text-beige-600">{{ currentRoom.isPrivate ? '🔒 비공개 방 · ' : '' }}초대 코드</span>
@@ -92,7 +97,7 @@ const guideText = computed(() => {
                 <div class="min-w-0">
                     <p class="truncate text-sm font-extrabold text-beige-900">{{ currentUser.nickname }} <span class="text-xs font-bold text-tide-600">(나)</span></p>
                     <p class="text-[11px] font-bold" :class="isHost || meReady ? 'text-olive-700' : 'text-beige-500'">
-                        {{ isHost ? '방장' : meReady ? '✓ 준비 완료' : '준비 전' }}
+                        {{ (isHost ? '방장 · ' : '') + (meReady ? '✓ 준비 완료' : '준비 전') }}
                     </p>
                 </div>
             </div>
@@ -129,7 +134,7 @@ const guideText = computed(() => {
                 <div class="min-w-0">
                     <p class="truncate text-sm font-extrabold text-beige-900">{{ opponentJoined ? opponentName : '기다리는 중…' }}</p>
                     <p v-if="opponentJoined" class="text-[11px] font-bold" :class="opponentReady ? 'text-olive-700' : 'text-beige-500'">
-                        {{ !isHost ? '방장' : opponentReady ? '✓ 준비 완료' : '준비 중' }}
+                        {{ (!isHost ? '방장 · ' : '') + (opponentReady ? '✓ 준비 완료' : '준비 중') }}
                     </p>
                     <p v-else class="text-[11px] text-beige-500">빈 자리</p>
                 </div>
@@ -158,10 +163,7 @@ const guideText = computed(() => {
         <p class="text-sm font-semibold" :class="stage === 'reveal' ? 'animate-pulse text-olive-700' : 'text-beige-600'">{{ guideText }}</p>
         <div v-if="stage === 'waiting'" class="flex w-full max-w-sm gap-2">
             <button @click="router.push({ name: 'lobby' })" class="btn btn-lg btn-outline flex-1 rounded-xl">나가기</button>
-            <button v-if="isHost" @click="battle.beginGame()" :disabled="!canStart" class="btn btn-lg btn-primary flex-[2] rounded-xl">
-                게임 시작
-            </button>
-            <button v-else @click="battle.toggleReady()" :class="meReady ? 'btn-soft' : 'btn-primary'" class="btn btn-lg flex-[2] rounded-xl">
+            <button :disabled="lobby.busy" @click="battle.toggleReady()" :class="meReady ? 'btn-soft' : 'btn-primary'" class="btn btn-lg flex-[2] rounded-xl">
                 {{ meReady ? '준비 취소' : '준비 완료' }}
             </button>
         </div>
