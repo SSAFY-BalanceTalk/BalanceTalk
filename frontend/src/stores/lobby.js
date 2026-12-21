@@ -1,6 +1,30 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { categorySeed, roomSeed, topicSeed } from '../data/mockData.js'
+import { fetchCategories, fetchTopicsByCategory } from '../api/topic.js'
+import { useAuthStore } from './auth.js'
+import { useUiStore } from './ui.js'
+
+// DB 카테고리 이름 → 화면에서 쓰는 키와 이모지.
+// 방·카드 목업과 카드 아트(claimArt.js)가 'love' 같은 문자열 키를 쓰기 때문에 키는 그대로 둡니다.
+const CATEGORY_META = {
+  '연애': { key: 'love', emoji: '💙' },
+  '일상': { key: 'daily', emoji: '📘' },
+  'if': { key: 'if', emoji: '🏠' },
+  '직장/학교': { key: 'work', emoji: '🎓' },
+  '음식': { key: 'food', emoji: '🍲' },
+  '매운맛': { key: 'spicy', emoji: '🔥' },
+}
+const ALL_CATEGORY = { id: 'all', label: '🌐 전체' }
+
+const toCategory = (c) => {
+  const meta = CATEGORY_META[c.name]
+  return {
+    id: meta?.key ?? String(c.id), // 화면용 키
+    apiId: c.id, // 백엔드 categories.id
+    label: meta ? `${meta.emoji} ${c.name}` : c.name,
+  }
+}
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 헷갈리는 0·O·1·I는 뺍니다
 export const INVITE_CODE_LENGTH = 6
@@ -13,9 +37,45 @@ export const STEP_OPTIONS = {
 
 // 카테고리, 주제, 대전방 목록과 방 만들기
 export const useLobbyStore = defineStore('lobby', () => {
+  // 방 만들기 폼 (주제를 불러온 뒤 카테고리를 맞추므로 먼저 선언합니다)
+  const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 20, step2: 120, step3: 30 })
+
+  // 로그인 전에는 목업을 보여 주고, 로그인하면 백엔드 데이터로 바꿉니다. (주제 API는 로그인이 필요해요)
   const categories = ref(structuredClone(categorySeed))
-  const topics = ref(structuredClone(topicSeed))
-  const rooms = ref(structuredClone(roomSeed))
+  const topics = ref(structuredClone(topicSeed)) // { [카테고리 키]: [주제] }
+  const rooms = ref(structuredClone(roomSeed)) // 방은 아직 목업 (room API 연결 전)
+
+  // 카테고리 목록과 카테고리별 주제를 한 번에 불러옵니다. 주제가 수십 개라 미리 다 받아 둡니다.
+  const isTopicsLoaded = ref(false)
+  const loadTopicCatalog = async () => {
+    try {
+      const loaded = (await fetchCategories()).map(toCategory)
+      const lists = await Promise.all(loaded.map((c) => fetchTopicsByCategory(c.apiId)))
+      categories.value = [ALL_CATEGORY, ...loaded]
+      topics.value = Object.fromEntries(loaded.map((c, i) => [c.id, lists[i]]))
+      isTopicsLoaded.value = true
+      // 방 만들기 폼의 카테고리가 없어졌으면 첫 카테고리로 맞춥니다.
+      if (loaded.length && !loaded.some((c) => c.id === newRoomForm.value.category)) {
+        newRoomForm.value.category = loaded[0].id
+        newRoomForm.value.topicId = null
+      }
+    } catch (e) {
+      if (e.response?.status === 401) return // 로그아웃 처리는 http.js가 합니다
+      console.error('주제 목록을 불러오지 못했습니다.', e)
+      useUiStore().showToast('주제 목록을 불러오지 못했어요.')
+    }
+  }
+
+  const auth = useAuthStore()
+  watch(() => auth.isLoggedIn, (loggedIn) => {
+    if (loggedIn) {
+      loadTopicCatalog()
+    } else {
+      categories.value = structuredClone(categorySeed)
+      topics.value = structuredClone(topicSeed)
+      isTopicsLoaded.value = false
+    }
+  }, { immediate: true })
 
   // 로비 필터
   const selectedCategory = ref('all')
@@ -85,7 +145,6 @@ export const useLobbyStore = defineStore('lobby', () => {
   }
 
   // 방 만들기
-  const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 20, step2: 120, step3: 30 })
 
   const PASSWORD_MIN = 4
   const newRoomError = computed(() => {
@@ -130,7 +189,7 @@ export const useLobbyStore = defineStore('lobby', () => {
   }
 
   return {
-    categories, topics, rooms,
+    categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
     getCategoryLabel, getTopicsByCategory, findTopic, findRoom, resolveRoomTopic,
     findRoomByInviteCode, regenerateInviteCode, canEnter, unlockRoom, tryPassword,
