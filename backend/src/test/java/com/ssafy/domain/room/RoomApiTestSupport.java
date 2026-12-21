@@ -51,7 +51,7 @@ abstract class RoomApiTestSupport {
         db.execute("CREATE TABLE users(id BIGINT, nickname VARCHAR(12))");
         db.execute("""
                 CREATE TABLE rooms(id BIGINT, category_id BIGINT, title VARCHAR(30), status VARCHAR(20),
-                    visibility VARCHAR(10), opening_seconds INT DEFAULT 60, debate_seconds INT DEFAULT 180,
+                    visibility VARCHAR(10), password_hash VARCHAR(100), invite_code VARCHAR(20) UNIQUE, opening_seconds INT DEFAULT 60, debate_seconds INT DEFAULT 180,
                     closing_seconds INT DEFAULT 60, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, closed_at TIMESTAMP)
                 """);
         db.execute("CREATE TABLE room_members(room_id BIGINT, user_id BIGINT, seat_no INT, is_host BOOLEAN, is_ready BOOLEAN)");

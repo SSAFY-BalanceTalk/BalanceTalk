@@ -34,15 +34,15 @@ const router = createRouter({
           ui.showToast(room ? '이미 게임이 진행 중인 방이에요.' : '존재하지 않는 방이에요.')
           return { name: 'lobby' }
         }
-        // 비공개 방은 비밀번호나 초대 코드로 열어야 들어갈 수 있습니다.
-        if (!lobby.canEnter(room)) {
+        // 초대 링크도 동일한 비밀번호 확인을 거친다.
+        if (!lobby.consumeEntry(room)) {
           ui.openJoinModal('password', room.id)
           return { name: 'lobby' }
         }
       },
     },
     {
-      // 초대 링크: /invite/K7Q2MX → 비밀번호 없이 그 방으로 들어갑니다.
+      // 초대 링크는 방을 찾은 후 입장 가드로 보낸다.
       path: '/invite/:code',
       name: 'invite',
       redirect: (to) => {
@@ -53,7 +53,6 @@ const router = createRouter({
           useUiStore().showToast('유효하지 않은 초대 코드예요.')
           return { name: 'lobby' }
         }
-        lobby.unlockRoom(room)
         return { name: 'battle', params: { id: room.id } }
       },
     },

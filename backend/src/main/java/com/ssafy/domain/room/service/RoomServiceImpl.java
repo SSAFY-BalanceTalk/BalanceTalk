@@ -1,5 +1,6 @@
 package com.ssafy.domain.room.service;
 
+import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
 import com.ssafy.domain.room.dto.RoomDetailResponse;
 import com.ssafy.domain.room.dto.RoomMemberResponse;
@@ -15,10 +16,20 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Locale;
 import java.util.List;
 
 @Service
 public class RoomServiceImpl implements RoomService {
+    private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private final SecureRandom random = new SecureRandom();
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+
     private final RoomMapper roomMapper;
     private final RoomMemberMapper memberMapper;
 
@@ -29,29 +40,30 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<RoomSummaryResponse> listPublicRooms() {
-        return roomMapper.findPublicRooms();
+    public List<RoomSummaryResponse> listRooms() {
+        return roomMapper.findRooms(null);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public RoomDetailResponse getPublicRoom(long roomId) {
-        Room room = roomMapper.findPublicRoom(roomId);
+    public RoomDetailResponse getRoom(long roomId, Long userId) {
+        Room room = roomMapper.findRoom(roomId);
         if (room == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공개방을 찾을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다.");
+        }
+        List<RoomMemberResponse> members = memberMapper.findMembers(roomId);
+        if ("PRIVATE".equals(room.getVisibility()) && members.stream().noneMatch(m -> m.userId().equals(userId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다.");
         }
         return new RoomDetailResponse(room.getId(), room.getCategoryId(), room.getTitle(),
                 room.getStatus(), room.getOpeningSeconds(), room.getDebateSeconds(),
-                room.getClosingSeconds(), memberMapper.findMembers(roomId));
+                room.getClosingSeconds(), members);
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void updateSettings(long userId, long roomId, RoomUpdateRequest request) {
-        List<RoomMemberResponse> members = lockWaitingRoomForMember(userId, roomId);
-        if (members.stream().noneMatch(member -> member.userId() == userId && member.host())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장만 설정을 변경할 수 있습니다.");
-        }
+        requireWaitingHost(userId, roomId);
         validateTopic(request.categoryId(), request.selectedTopicId());
 
         // 동일한 요청이 재전송된 경우 참가자들의 준비 상태를 유지한다.
@@ -101,14 +113,23 @@ public class RoomServiceImpl implements RoomService {
     // 방 잠금을 기다린 경우에도 직전 입장 트랜잭션이 확정한 좌석을 조회한다.
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public RoomDetailResponse joinPublicRoom(long userId, long roomId) {
+    public RoomDetailResponse joinRoom(long userId, long roomId, String password) {
         lockAvailableUser(userId);
-        String status = roomMapper.lockPublicRoomStatus(roomId);
+        String status = roomMapper.lockActiveRoomStatus(roomId);
         if (status == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "공개방을 찾을 수 없습니다.");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "방을 찾을 수 없습니다.");
         }
         if (!"WAITING".equals(status)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "대기 중인 방에만 입장할 수 있습니다.");
+        }
+
+        Room room = roomMapper.findRoom(roomId);
+        if (room == null || ("PRIVATE".equals(room.getVisibility()) && room.getPasswordHash() == null)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "입장 가능한 방이 아닙니다.");
+        }
+        if ("PRIVATE".equals(room.getVisibility()) && (!validPassword(password)
+                || !encoder.matches(password, room.getPasswordHash()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방 비밀번호를 확인해 주세요.");
         }
 
         List<Integer> seats = memberMapper.findSeats(roomId);
@@ -121,12 +142,12 @@ public class RoomServiceImpl implements RoomService {
         int seatNo = seats.contains(1) ? 2 : 1;
         memberMapper.insert(roomId, userId, seatNo, false);
         memberMapper.resetReady(roomId);
-        return getPublicRoom(roomId);
+        return getRoom(roomId, userId);
     }
 
     @Override
     @Transactional
-    public RoomResponse createPublicRoom(long userId, RoomCreateRequest request) {
+    public RoomResponse createRoom(long userId, RoomCreateRequest request) {
         lockAvailableUser(userId);
         validateTopic(request.categoryId(), request.selectedTopicId());
 
@@ -134,19 +155,99 @@ public class RoomServiceImpl implements RoomService {
         room.setCategoryId(request.categoryId());
         room.setSelectedTopicId(request.selectedTopicId());
         room.setTitle(request.title());
-        room.setVisibility("PUBLIC");
+        room.setVisibility(request.visibility());
+        room.setPasswordHash(passwordHash(request.visibility(), request.password()));
         room.setStatus("WAITING");
         room.setOpeningSeconds(request.openingSeconds());
         room.setDebateSeconds(request.debateSeconds());
         room.setClosingSeconds(request.closingSeconds());
         roomMapper.insert(room);
+        String code = issueCode(room.getId());
         memberMapper.insert(room.getId(), userId, 1, true);
 
         String nickname = memberMapper.findNickname(userId);
         return new RoomResponse(room.getId(), userId, room.getCategoryId(), room.getSelectedTopicId(),
-                room.getTitle(), room.getVisibility(), room.getStatus(), room.getOpeningSeconds(),
+                room.getTitle(), room.getVisibility(), code, room.getStatus(), room.getOpeningSeconds(),
                 room.getDebateSeconds(), room.getClosingSeconds(),
                 List.of(new RoomMemberResponse(userId, nickname, 1, true, false)));
+    }
+
+    private void requireWaitingHost(long userId, long roomId) {
+        List<RoomMemberResponse> members = lockWaitingRoomForMember(userId, roomId);
+        if (members.stream().noneMatch(member -> member.userId() == userId && member.host())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장만 설정을 변경할 수 있습니다.");
+        }
+    }
+
+    @Override
+    public RoomSummaryResponse findInvite(String code) {
+        String normalized = code.strip().toUpperCase(Locale.ROOT);
+        if (normalized.matches("[A-Z0-9]{6}")) {
+            List<RoomSummaryResponse> rooms = roomMapper.findRooms(normalized);
+            if (!rooms.isEmpty()) {
+                return rooms.getFirst();
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "유효하지 않은 초대 코드입니다.");
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String inviteCode(long userId, long roomId) {
+        requireWaitingHost(userId, roomId);
+        return issueCode(roomId);
+    }
+
+    private String issueCode(long roomId) {
+        String previous = roomMapper.findRoom(roomId).getInviteCode();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            StringBuilder code = new StringBuilder();
+            for (int i = 0; i < 6; i++) {
+                code.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+            }
+            if (code.toString().equals(previous)) {
+                continue;
+            }
+            try {
+                roomMapper.setInviteCode(roomId, code.toString());
+                return code.toString();
+            } catch (DuplicateKeyException collision) {
+                // UNIQUE 제약으로 동시 발급 충돌을 확인하고 새 코드를 시도한다.
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "초대 코드를 발급하지 못했습니다.");
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void updateAccess(long userId, long roomId, RoomAccessRequest request) {
+        requireWaitingHost(userId, roomId);
+        Room room = roomMapper.findRoom(roomId);
+        if (room == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        String hash = passwordHash(request.visibility(), request.password());
+        if (room.getVisibility().equals(request.visibility()) && (hash == null
+                || (room.getPasswordHash() != null && encoder.matches(request.password(), room.getPasswordHash())))) {
+            return;
+        }
+        roomMapper.updateAccess(roomId, request.visibility(), hash);
+        memberMapper.resetReady(roomId);
+    }
+
+    private boolean validPassword(String password) {
+        return password != null && password.strip().length() >= 4
+                && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+    }
+
+    private String passwordHash(String visibility, String password) {
+        if ("PUBLIC".equals(visibility) && (password == null || password.isEmpty())) {
+            return null;
+        }
+        if (!"PRIVATE".equals(visibility) || !validPassword(password)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "공개 설정과 비밀번호를 확인해 주세요.");
+        }
+        return encoder.encode(password);
     }
 
     private void validateTopic(long categoryId, Long topicId) {

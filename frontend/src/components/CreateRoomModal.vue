@@ -146,7 +146,7 @@ const stepFields = [
                     class="field mt-2">
                 <p v-if="newRoomForm.isPrivate && newRoomForm.password && newRoomError" class="mt-1.5 text-[11px] font-bold text-clay-600">{{ newRoomError }}</p>
                 <p class="mt-2 text-[11px] text-beige-500">
-                    {{ newRoomForm.isPrivate ? '로비에서는 비밀번호를 알아야 들어올 수 있어요. 초대 코드로 들어오면 비밀번호 없이 입장해요.' : '방을 만들면 초대 코드가 생겨요. 준비 화면에서 복사해 친구에게 보내세요.' }}
+                    {{ newRoomForm.isPrivate ? '목록에 표시되며 초대 코드나 링크로 입장할 때도 비밀번호가 필요해요.' : '방을 만들면 초대 코드가 생겨요. 준비 화면에서 복사해 친구에게 보내세요.' }}
                 </p>
             </div>
 

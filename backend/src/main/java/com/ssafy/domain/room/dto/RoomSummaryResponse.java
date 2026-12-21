@@ -9,5 +9,6 @@ public record RoomSummaryResponse(
         int debateSeconds,
         int closingSeconds,
         String hostNickname,
-        int memberCount
+        int memberCount,
+        String visibility
 ) {}

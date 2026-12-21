@@ -11,6 +11,8 @@ public class Room {
     private Long selectedTopicId;
     private String title;
     private String visibility;
+    private String passwordHash;
+    private String inviteCode;
     private String status;
     private int openingSeconds;
     private int debateSeconds;

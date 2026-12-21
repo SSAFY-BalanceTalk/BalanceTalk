@@ -11,9 +11,12 @@ public record RoomCreateRequest(
         @Positive Long selectedTopicId,
         @Positive Integer openingSeconds,
         @Positive Integer debateSeconds,
-        @Positive Integer closingSeconds
+        @Positive Integer closingSeconds,
+        String visibility,
+        String password
 ) {
     public RoomCreateRequest {
+        visibility = visibility == null ? "PUBLIC" : visibility;
         title = title == null ? null : title.strip();
         openingSeconds = openingSeconds == null ? 60 : openingSeconds;
         debateSeconds = debateSeconds == null ? 180 : debateSeconds;
