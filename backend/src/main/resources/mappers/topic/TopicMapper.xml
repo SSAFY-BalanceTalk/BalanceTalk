@@ -4,7 +4,7 @@
 <mapper namespace="com.ssafy.domain.topic.mapper.TopicMapper">
     <select id="getTopicsByCategoryId" resultType="com.ssafy.domain.topic.model.Topic">
         SELECT id, category_id, question, assumptions, side_a_label, side_b_label,
-        status, created_at, updated_at
+        side_a_image_url, side_b_image_url, status, created_at, updated_at
         FROM topics
         WHERE category_id = #{categoryId} AND status = 'ACTIVE'
         ORDER BY id
@@ -12,14 +12,14 @@
 
     <select id="getTopicById" resultType="com.ssafy.domain.topic.model.Topic">
         SELECT id, category_id, question, assumptions, side_a_label, side_b_label,
-        status, created_at, updated_at
+        side_a_image_url, side_b_image_url, status, created_at, updated_at
         FROM topics
         WHERE id = #{id} AND status = 'ACTIVE'
     </select>
 
     <select id="getRandomTopicByCategoryId" resultType="com.ssafy.domain.topic.model.Topic">
         SELECT id, category_id, question, assumptions, side_a_label, side_b_label,
-        status, created_at, updated_at
+        side_a_image_url, side_b_image_url, status, created_at, updated_at
         FROM topics
         WHERE category_id = #{categoryId} AND status = 'ACTIVE'
         ORDER BY RAND()

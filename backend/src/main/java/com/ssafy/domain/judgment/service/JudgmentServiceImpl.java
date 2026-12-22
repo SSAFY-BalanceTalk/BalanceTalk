@@ -14,6 +14,8 @@ import com.ssafy.domain.judgment.model.Judgment;
 import com.ssafy.domain.judgment.model.JudgmentStatus;
 import com.ssafy.domain.judgment.model.StageSummary;
 import com.ssafy.domain.topic.mapper.CategoryMapper;
+import com.ssafy.domain.topic.mapper.TopicMapper;
+import com.ssafy.domain.topic.model.Topic;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,6 +32,7 @@ public class JudgmentServiceImpl implements JudgmentService {
     private final JudgmentMapper judgmentMapper;
     private final StageSummaryMapper stageSummaryMapper;
     private final CategoryMapper categoryMapper;
+    private final TopicMapper topicMapper;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -95,11 +98,18 @@ public class JudgmentServiceImpl implements JudgmentService {
                 data.question(),
                 aWon ? data.sideALabel() : data.sideBLabel(),
                 aWon ? data.sideBLabel() : data.sideALabel(),
-                null, // 주제별 이미지는 아직 없다
+                winnerImageUrl(data.topicId(), aWon),
                 verdict.winnerScore(),
                 winner.openingArgument(),
                 winnerSummary(data.gameId(), aWon),
                 winner.closingArgument());
+    }
+
+    /** 이미지가 없거나 경기 중에 주제가 삭제됐으면 null. 카드는 그대로 만든다. */
+    private String winnerImageUrl(long topicId, boolean aWon) {
+        return topicMapper.getTopicById(topicId)
+                .map(aWon ? Topic::getSideAImageUrl : Topic::getSideBImageUrl)
+                .orElse(null);
     }
 
     /** 자유토론 요약에 실패했던 경기면 null */

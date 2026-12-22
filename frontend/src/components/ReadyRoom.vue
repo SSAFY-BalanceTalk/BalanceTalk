@@ -15,7 +15,7 @@ const lobby = useLobbyStore()
 const { getCategoryLabel } = lobby
 const ui = useUiStore()
 const {
-  currentRoom, battleTopic, phaseDurations, stage,
+  currentRoom, battleTopic, topicImages, phaseDurations, stage,
   opponentJoined, opponentReady, meReady, isHost, opponentName,
 } = storeToRefs(battle)
 
@@ -109,7 +109,7 @@ const guideText = computed(() => {
                         <span class="text-[11px] font-bold text-tide-700/70">A측 주장</span>
                     </div>
                     <div class="flip-card-face flip-card-back flex flex-col overflow-hidden rounded-2xl border border-tide-200 bg-tide-50 shadow-card">
-                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" /></div>
+                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" :image-url="topicImages.A" /></div>
                         <div class="p-3">
                             <span class="badge bg-tide-600 text-white">A · 나</span>
                             <p class="mt-1.5 text-sm font-extrabold leading-snug text-beige-900">{{ battleTopic.sideA }}</p>
@@ -147,7 +147,7 @@ const guideText = computed(() => {
                         <span class="text-[11px] font-bold text-clay-700/70">B측 주장</span>
                     </div>
                     <div class="flip-card-face flip-card-back flex flex-col overflow-hidden rounded-2xl border border-clay-200 bg-clay-50 shadow-card">
-                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" /></div>
+                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" :image-url="topicImages.B" /></div>
                         <div class="p-3">
                             <span class="badge bg-clay-600 text-white">B · 상대</span>
                             <p class="mt-1.5 text-sm font-extrabold leading-snug text-beige-900">{{ battleTopic.sideB }}</p>

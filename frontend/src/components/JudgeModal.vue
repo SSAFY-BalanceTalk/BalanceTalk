@@ -8,7 +8,7 @@ import { useBattleStore } from '../stores/battle.js'
 const router = useRouter()
 const battle = useBattleStore()
 const {
-  battleTopic, currentRoom, isPractice, isJudgeModalOpen, judgeStatus, judgeResult, judgeErrorMessage,
+  battleTopic, topicImages, currentRoom, isPractice, isJudgeModalOpen, judgeStatus, judgeResult, judgeErrorMessage,
 } = storeToRefs(battle)
 
 const goLobby = () => {
@@ -139,7 +139,7 @@ const keyMoment = computed(() => {
 
                 <!-- 카드 -->
                 <div v-if="!isPractice" class="flex items-center gap-3.5 rounded-2xl border border-olive-600/30 bg-olive-50 p-3">
-                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-olive-600/20"><ClaimArt :text="winnerClaim" :category="currentRoom?.category" /></div>
+                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-olive-600/20"><ClaimArt :text="winnerClaim" :category="currentRoom?.category" :image-url="topicImages[judgeResult.winnerSide]" /></div>
                     <div class="min-w-0 flex-1">
                         <span class="badge mb-1 bg-olive-600 text-white">✨ 승자 카드 획득</span>
                         <p class="truncate text-sm font-extrabold text-beige-900">{{ winnerClaim }}</p>
