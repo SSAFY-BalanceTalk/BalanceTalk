@@ -60,7 +60,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic")
+        registry.enableSimpleBroker("/topic", "/queue")
                 .setTaskScheduler(scheduler)
                 .setHeartbeatValue(new long[]{heartbeatMs, heartbeatMs});
         registry.setApplicationDestinationPrefixes("/app");

@@ -19,6 +19,7 @@ const {
   opponentJoined, opponentReady, meReady, isHost, opponentName,
 } = storeToRefs(battle)
 
+const canStart = computed(() => isHost.value && meReady.value && opponentReady.value)
 const revealed = computed(() => stage.value !== 'waiting')
 
 // 초대 코드·링크 복사
@@ -49,7 +50,8 @@ const guideText = computed(() => {
   if (stage.value === 'reveal') return '주제가 공개됐어요. 곧 1단계가 시작됩니다!'
   if (!opponentJoined.value) return '상대가 입장하면 두 사람의 준비 상태를 확인할 수 있어요.'
   if (!meReady.value) return '준비가 되면 준비 완료를 눌러 주세요.'
-  return opponentReady.value ? '두 사람 모두 준비됐어요.' : '상대가 준비하는 중이에요.'
+  if (!opponentReady.value) return '상대가 준비하는 중이에요.'
+  return isHost.value ? '두 사람 모두 준비됐어요.' : '방장이 게임을 시작하기를 기다리고 있어요.'
 })
 </script>
 
@@ -166,6 +168,8 @@ const guideText = computed(() => {
             <button :disabled="lobby.busy" @click="battle.toggleReady()" :class="meReady ? 'btn-soft' : 'btn-primary'" class="btn btn-lg flex-[2] rounded-xl">
                 {{ meReady ? '준비 취소' : '준비 완료' }}
             </button>
+            <button v-if="canStart" :disabled="lobby.busy" @click="lobby.startGame()"
+                    class="btn btn-lg btn-primary flex-[2]">게임 시작</button>
         </div>
     </div>
 </section>

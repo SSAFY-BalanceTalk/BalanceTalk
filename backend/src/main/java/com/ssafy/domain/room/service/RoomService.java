@@ -29,6 +29,8 @@ public interface RoomService {
 
     void leaveIfDisconnected(long userId, long roomId, long membershipId);
 
+    void leaveGame(long userId, long roomId, long gameId);
+
     void leaveRoom(long userId, long roomId);
 
     RoomDetailResponse joinRoom(long userId, long roomId, String password);

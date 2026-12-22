@@ -1,5 +1,6 @@
 package com.ssafy.domain.room.service;
 
+import com.ssafy.domain.game.mapper.GameMapper;
 import com.ssafy.domain.room.dto.MyRoomResponse;
 import com.ssafy.domain.room.dto.RoomAccessRequest;
 import com.ssafy.domain.room.dto.RoomCreateRequest;
@@ -33,12 +34,15 @@ public class RoomServiceImpl implements RoomService {
     private final SecureRandom random = new SecureRandom();
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
+    private final GameMapper games;
     private final RoomMapper roomMapper;
     private final RoomMemberMapper memberMapper;
 
     private final ApplicationEventPublisher events;
 
-    public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper, ApplicationEventPublisher events) {
+    public RoomServiceImpl(RoomMapper roomMapper, RoomMemberMapper memberMapper,
+                           GameMapper games, ApplicationEventPublisher events) {
+        this.games = games;
         this.events = events;
         this.roomMapper = roomMapper;
         this.memberMapper = memberMapper;
@@ -128,15 +132,51 @@ public class RoomServiceImpl implements RoomService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leaveIfDisconnected(long userId, long roomId, long membershipId) {
-        if (memberMapper.lockUser(userId) == null
-                || !"WAITING".equals(roomMapper.lockActiveRoomStatus(roomId))) {
+        if (memberMapper.lockUser(userId) == null) return;
+        String status = roomMapper.lockActiveRoomStatus(roomId);
+        // 퇴장 후 재입장한 회원에게 이전 세션의 종료 이벤트를 적용하지 않는다.
+        if (status == null || !Long.valueOf(membershipId).equals(memberMapper.findMembershipId(roomId, userId))) {
             return;
         }
-        // 퇴장 후 같은 방에 다시 입장했다면 이전 세션의 종료 이벤트을 무시한다.
-        if (!Long.valueOf(membershipId).equals(memberMapper.findMembershipId(roomId, userId))) {
-            return;
+        var members = memberMapper.findMembers(roomId);
+        if ("WAITING".equals(status)) {
+            removeMember(userId, roomId, members);
+        } else if ("PLAYING".equals(status)) {
+            removePlayer(userId, roomId, null, members);
         }
-        removeMember(userId, roomId, memberMapper.findMembers(roomId));
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveGame(long userId, long roomId, long gameId) {
+        if (memberMapper.lockUser(userId) == null || !"PLAYING".equals(roomMapper.lockActiveRoomStatus(roomId))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        var members = memberMapper.findMembers(roomId);
+        if (members.stream().noneMatch(member -> member.userId() == userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!removePlayer(userId, roomId, gameId, members)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+    }
+
+    private boolean removePlayer(long userId, long roomId, Long requestedGameId, List<RoomMemberResponse> members) {
+        // 회원 → 방 → 경기 순으로 잠근다. 판정 저장이 먼저 완료됐다면 결과는 유지한다.
+        var game = games.lockLatestForPlayer(roomId, userId);
+        if (game == null || (requestedGameId != null && requestedGameId != game.id())) return false;
+        switch (game.status()) {
+            case "PLAYING", "JUDGING" -> {
+                if (games.cancel(roomId, game.id()) != 1) return false;
+                games.setRoomStatus(roomId, "WAITING");
+            }
+            case "FINISHED", "JUDGMENT_FAILED" -> {
+                // 남은 참가자는 결과 화면을 계속 볼 수 있다.
+            }
+            default -> { return false; }
+        }
+        removeMember(userId, roomId, members);
+        return true;
     }
 
     private void removeMember(long userId, long roomId, List<RoomMemberResponse> members) {

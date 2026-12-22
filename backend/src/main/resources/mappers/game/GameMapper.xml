@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.game.mapper.GameMapper">
+    <select id="serverTime" resultType="java.time.Instant">
+        SELECT CURRENT_TIMESTAMP(3)
+    </select>
+    <select id="expiredRooms" resultType="long">
+        SELECT room_id FROM games
+        WHERE status = 'PLAYING' AND stage_ends_at &lt;= CURRENT_TIMESTAMP(3)
+        ORDER BY stage_ends_at
+    </select>
+    <select id="timer" resultType="com.ssafy.domain.game.model.StageTimer">
+        SELECT id AS gameId, stage, stage_ends_at AS endsAt, CURRENT_TIMESTAMP(3) AS serverTime,
+               debate_seconds AS debateSeconds, closing_seconds AS closingSeconds
+        FROM games WHERE room_id = #{roomId} AND status = 'PLAYING'
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO games (room_id, category_id, topic_id, question, assumptions, side_a_label, side_b_label,
+                           opening_seconds, debate_seconds, closing_seconds, status, stage, stage_ends_at)
+        SELECT r.id, r.category_id, t.id, t.question, t.assumptions, t.side_a_label, t.side_b_label,
+               r.opening_seconds, r.debate_seconds, r.closing_seconds, 'PLAYING', #{stage}, #{endsAt}
+        FROM rooms r JOIN topics t ON t.category_id = r.category_id
+        WHERE r.id = #{roomId} AND t.status = 'ACTIVE'
+          AND (r.selected_topic_id IS NULL OR r.selected_topic_id = t.id)
+        ORDER BY RAND() LIMIT 1
+    </insert>
+    <insert id="addPlayers">
+        INSERT INTO game_players (game_id, user_id, side) VALUES (#{id}, #{a}, 'A'), (#{id}, #{b}, 'B')
+    </insert>
+    <select id="current" resultType="com.ssafy.domain.game.dto.GameResponse">
+        SELECT g.id AS gameId, g.topic_id AS topicId, g.question, g.assumptions,
+               g.side_a_label AS sideA, g.side_b_label AS sideB, p.side AS mySide,
+               g.stage, g.stage_ends_at AS endsAt, CURRENT_TIMESTAMP(3) AS serverTime, g.status,
+               p.skip_agreed AS mySkip, other_player.skip_agreed AS opponentSkip,
+               CASE g.stage WHEN 'OPENING' THEN mo.content WHEN 'CLOSING' THEN mc.content END AS myArgument,
+               CASE g.stage WHEN 'OPENING' THEN oo.user_id IS NOT NULL
+                            WHEN 'CLOSING' THEN oc.user_id IS NOT NULL ELSE FALSE END AS opponentSubmitted,
+               CASE WHEN g.stage != 'OPENING' THEN CASE p.side WHEN 'A' THEN mo.content ELSE oo.content END END AS openingA,
+               CASE WHEN g.stage != 'OPENING' THEN CASE p.side WHEN 'B' THEN mo.content ELSE oo.content END END AS openingB,
+               CASE WHEN g.status IN ('JUDGING','FINISHED','JUDGMENT_FAILED') THEN CASE p.side WHEN 'A' THEN mc.content ELSE oc.content END END AS closingA,
+               CASE WHEN g.status IN ('JUDGING','FINISHED','JUDGMENT_FAILED') THEN CASE p.side WHEN 'B' THEN mc.content ELSE oc.content END END AS closingB
+        FROM games g JOIN game_players p ON p.game_id = g.id
+        JOIN game_players other_player ON other_player.game_id = g.id AND other_player.user_id != p.user_id
+        LEFT JOIN arguments mo ON mo.game_id = g.id AND mo.user_id = p.user_id AND mo.stage = 'OPENING'
+        LEFT JOIN arguments oo ON oo.game_id = g.id AND oo.user_id = other_player.user_id AND oo.stage = 'OPENING'
+        LEFT JOIN arguments mc ON mc.game_id = g.id AND mc.user_id = p.user_id AND mc.stage = 'CLOSING'
+        LEFT JOIN arguments oc ON oc.game_id = g.id AND oc.user_id = other_player.user_id AND oc.stage = 'CLOSING'
+        WHERE g.room_id = #{roomId} AND g.status IN ('PLAYING','JUDGING','FINISHED','JUDGMENT_FAILED')
+          AND p.user_id = #{userId}
+          AND EXISTS (SELECT 1 FROM room_members m WHERE m.room_id = g.room_id AND m.user_id = p.user_id)
+          AND g.id = (SELECT MAX(latest.id) FROM games latest WHERE latest.room_id = #{roomId})
+    </select>
+    <update id="setRoomStatus">
+        UPDATE rooms SET status = #{status} WHERE id = #{roomId}
+    </update>
+    <update id="vote">
+        UPDATE game_players SET skip_agreed = #{agreed} WHERE game_id = #{id} AND user_id = #{userId}
+    </update>
+    <update id="resetVotes">
+        UPDATE game_players SET skip_agreed = FALSE WHERE game_id = #{id}
+    </update>
+    <update id="advance">
+        UPDATE games SET stage = #{stage}, status = #{status}, stage_ends_at = #{end} WHERE id = #{id}
+    </update>
+    <select id="lockLatestForPlayer" resultType="com.ssafy.domain.game.mapper.GameMapper$ExitGame">
+        SELECT g.id, g.status FROM games g
+        WHERE g.room_id = #{roomId}
+          AND g.id = (SELECT MAX(latest.id) FROM games latest WHERE latest.room_id = #{roomId})
+          AND EXISTS (SELECT 1 FROM game_players p WHERE p.game_id = g.id AND p.user_id = #{userId})
+        FOR UPDATE
+    </select>
+    <update id="cancel">
+        UPDATE games SET status = 'CANCELLED'
+        WHERE id = #{id} AND room_id = #{roomId} AND status IN ('PLAYING','JUDGING')
+    </update>
+</mapper>

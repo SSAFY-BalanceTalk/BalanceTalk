@@ -13,6 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.concurrent.BlockingQueue;
@@ -24,6 +26,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.game.timer.enabled=false",
         "spring.datasource.url=jdbc:h2:mem:room_events;MODE=MySQL",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa", "spring.datasource.password=",
@@ -44,12 +47,67 @@ class RoomWebSocketTest {
 
     @BeforeAll
     void prepare() {
+        db.execute("CREATE TABLE games(id BIGINT PRIMARY KEY, room_id BIGINT, status VARCHAR(20), stage VARCHAR(20), stage_ends_at TIMESTAMP)");
+        db.execute("CREATE TABLE game_players(game_id BIGINT, user_id BIGINT, side CHAR(1), PRIMARY KEY(game_id,user_id))");
+
         db.execute("CREATE TABLE users(id BIGINT, nickname VARCHAR(20))");
         db.execute("INSERT INTO users VALUES (1,'host'),(2,'guest'),(3,'other')");
         db.execute("CREATE TABLE rooms(id BIGINT, status VARCHAR(20), closed_at TIMESTAMP)");
         db.execute("INSERT INTO rooms VALUES (7,'WAITING',NULL)");
         db.execute("CREATE TABLE room_members(id BIGINT AUTO_INCREMENT PRIMARY KEY, room_id BIGINT, user_id BIGINT, seat_no INT, is_host BOOLEAN, is_ready BOOLEAN)");
         db.execute("INSERT INTO room_members(room_id,user_id,seat_no,is_host,is_ready) VALUES (7,1,1,true,false),(7,2,2,false,false)");
+    }
+
+    private HttpResponse<String> history(long userId) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/games/92/messages"))
+                .header("Authorization", "Bearer " + tokens.createAccessToken(userId, "USER"))
+                .GET().build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void chatIsPrivateOrderedAndIdempotent() throws Exception {
+        db.execute("INSERT INTO rooms VALUES (92,'PLAYING',NULL)");
+        db.execute("INSERT INTO games VALUES(92,92,'PLAYING','OPENING','2099-01-01')");
+        db.execute("INSERT INTO game_players VALUES(92,92,'B'),(92,93,'A')");
+        db.execute(java.nio.file.Files.readString(java.nio.file.Path.of("db/chat-schema.sql")));
+        try (var host = member(92); var guest = member(93); var outsider = member(94)) {
+            for (var peer : java.util.List.of(host, guest, outsider)) {
+                peer.subscribe("/user/queue/chat");
+                peer.send("SUBSCRIBE\nid:errors\ndestination:/user/queue/chat-errors");
+            }
+            await().atMost(Duration.ofSeconds(3)).until(() -> users.findSubscriptions(s ->
+                    s.getDestination().startsWith("/user/queue/chat")).size() == 6);
+            String frame = "SEND\ndestination:/app/games/92/chat\ncontent-type:application/json\n\n"
+                    + "{\"clientMessageId\":\"00000000-0000-4000-8000-000000000001\",\"content\":\"hello\"}";
+            host.send(frame);
+            assertTrue(host.next().contains("CHAT_REJECTED"));
+            db.execute("UPDATE games SET stage='FREE_DEBATE' WHERE id=92");
+            outsider.send(frame);
+            assertTrue(outsider.next().contains("CHAT_REJECTED"));
+            assertEquals(404, history(94).statusCode());
+            for (String invalid : java.util.List.of("   ", "a".repeat(301))) {
+                host.send(frame.replace("hello", invalid));
+                assertTrue(host.next().contains("CHAT_REJECTED"));
+            }
+            host.send(frame);
+            String delivered = guest.next();
+            assertTrue(delivered.contains("hello") && delivered.contains("\"side\":\"B\""), delivered);
+            assertTrue(host.next().contains("hello"));
+            host.send(frame);
+            assertTrue(host.next().contains("hello"));
+            guest.send(frame.replace("hello", "reply"));
+            assertTrue(guest.next().contains("reply"));
+            assertTrue(host.next().contains("reply"));
+            db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP WHERE id=92");
+            guest.send(frame.replace("000000000001","000000000002"));
+            assertTrue(guest.next().contains("CHAT_REJECTED"));
+            var result = history(93);
+            assertEquals(200, result.statusCode());
+            assertTrue(result.body().contains("hello") && result.body().indexOf("hello") < result.body().indexOf("reply"));
+            assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM chat_messages", Integer.class));
+            assertTrue(outsider.frames.isEmpty());
+        }
     }
 
     private class Peer implements WebSocket.Listener, AutoCloseable {
@@ -182,7 +240,7 @@ class RoomWebSocketTest {
     }
 
     @Test
-    void oldDisconnectCannotRemoveNewMembershipOrPlayingMember() {
+    void oldDisconnectAndMissingGameCannotRemoveNewMembership() {
         waitingRoom(40);
         long id = db.queryForObject("SELECT id FROM room_members WHERE user_id=41", Long.class);
         rooms.leaveRoom(41, 40);
@@ -192,6 +250,69 @@ class RoomWebSocketTest {
         db.update("UPDATE rooms SET status='PLAYING' WHERE id=40");
         rooms.leaveIfDisconnected(41, 40, db.queryForObject("SELECT id FROM room_members WHERE user_id=41", Long.class));
         assertEquals(2, count(40));
+    }
+
+    private void playingRoom(int id, String status) {
+        waitingRoom(id);
+        db.update("UPDATE rooms SET status='PLAYING' WHERE id=?", id);
+        db.update("INSERT INTO games VALUES(?,?,?,'CLOSING','2099-01-01')", id, id, status);
+        db.update("INSERT INTO game_players VALUES(?,?,'A'),(?,?,'B')", id, id, id, id + 1);
+    }
+
+    private String gameStatus(int id) {
+        return db.queryForObject("SELECT status FROM games WHERE id=?", String.class, id);
+    }
+
+    @Test
+    void lastGameTabCancelsAndReturnsOpponentToWaiting() throws Exception {
+        playingRoom(60, "PLAYING");
+        try (var guest = connected(60, 61, 1); var host = connected(60, 60, 2)) {
+            connected(60, 60, 3).close();
+            await().during(Duration.ofMillis(400)).atMost(Duration.ofSeconds(2)).until(() -> count(60) == 2);
+            assertEquals("PLAYING", gameStatus(60));
+            host.close();
+            assertTrue(guest.next().contains("ROOM_CHANGED"));
+            assertEquals("CANCELLED", gameStatus(60));
+            assertEquals("WAITING", db.queryForObject("SELECT status FROM rooms WHERE id=60", String.class));
+            assertTrue(db.queryForObject("SELECT is_host AND NOT is_ready FROM room_members WHERE user_id=61", Boolean.class));
+            assertEquals(1, count(60));
+        }
+        await().atMost(Duration.ofSeconds(3)).until(() -> count(60) == 0);
+        assertEquals("CLOSED", db.queryForObject("SELECT status FROM rooms WHERE id=60", String.class));
+    }
+
+    @Test
+    void judgingDisconnectCancelsButTerminalStatesArePreserved() throws Exception {
+        int id = 70;
+        for (String status : java.util.List.of("JUDGING", "FINISHED", "JUDGMENT_FAILED")) {
+            int room = id;
+            id += 2;
+            playingRoom(room, status);
+            connected(room, room + 1, 1).close();
+            await().atMost(Duration.ofSeconds(3)).until(() -> count(room) == 1);
+            boolean judging = "JUDGING".equals(status);
+            assertEquals(judging ? "CANCELLED" : status, gameStatus(room));
+            assertEquals(judging ? "WAITING" : "PLAYING",
+                    db.queryForObject("SELECT status FROM rooms WHERE id=?", String.class, room));
+            assertTrue(db.queryForObject("SELECT is_host AND NOT is_ready FROM room_members WHERE user_id=?", Boolean.class, room));
+        }
+    }
+
+    @Test
+    void bothDisconnectAndStaleMembershipDoesNotCancelNewGame() throws Exception {
+        playingRoom(80, "PLAYING");
+        long id = db.queryForObject("SELECT id FROM room_members WHERE user_id=80", Long.class);
+        rooms.leaveIfDisconnected(80, 80, id - 1);
+        assertEquals("PLAYING", gameStatus(80));
+        var host = connected(80, 80, 1);
+        var guest = connected(80, 81, 2);
+        host.close();
+        guest.close();
+        await().atMost(Duration.ofSeconds(4)).until(() -> count(80) == 0);
+        assertEquals("CANCELLED", gameStatus(80));
+        assertEquals("CLOSED", db.queryForObject("SELECT status FROM rooms WHERE id=80", String.class));
+        rooms.leaveIfDisconnected(80, 80, id);
+        assertEquals("CANCELLED", gameStatus(80));
     }
 
     @Test
