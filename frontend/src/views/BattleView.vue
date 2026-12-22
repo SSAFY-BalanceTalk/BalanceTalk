@@ -115,11 +115,12 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
         <p v-if="currentRoom.game?.status === 'JUDGING'" class="font-bold">모든 단계를 마쳤어요. 판정 대기 중입니다.</p>
         <template v-else-if="currentRoom.game">
             <span class="text-sm font-bold" aria-live="polite">
-                {{ currentRoom.game.mySkip ? '상대방의 동의를 기다리고 있어요.'
+                {{ phaseTimeLeft === 0 ? '다음 단계로 넘어가는 중이에요.'
+                    : currentRoom.game.mySkip ? '상대방의 동의를 기다리고 있어요.'
                     : currentRoom.game.opponentSkip ? '상대방이 단계 건너뛰기를 요청했어요.'
                     : '두 사람이 동의하면 다음 단계로 넘어가요.' }}
             </span>
-            <button :disabled="lobby.busy" @click="lobby.voteSkip()" class="btn btn-md"
+            <button :disabled="lobby.busy || phaseTimeLeft === 0" @click="lobby.voteSkip()" class="btn btn-md"
                     :class="currentRoom.game.mySkip ? 'btn-outline' : 'btn-primary'">
                 {{ currentRoom.game.mySkip ? '동의 취소' : currentRoom.game.opponentSkip ? '건너뛰기 동의' : '단계 건너뛰기' }}
             </button>

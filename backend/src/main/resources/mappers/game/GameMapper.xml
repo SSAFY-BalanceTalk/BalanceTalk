@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.domain.game.mapper.GameMapper">
+    <select id="serverTime" resultType="java.time.Instant">
+        SELECT CURRENT_TIMESTAMP(3)
+    </select>
+    <select id="expiredRooms" resultType="long">
+        SELECT room_id FROM games
+        WHERE status = 'PLAYING' AND stage_ends_at &lt;= CURRENT_TIMESTAMP(3)
+        ORDER BY stage_ends_at
+    </select>
+    <select id="timer" resultType="com.ssafy.domain.game.model.StageTimer">
+        SELECT id AS gameId, stage, stage_ends_at AS endsAt, CURRENT_TIMESTAMP(3) AS serverTime,
+               debate_seconds AS debateSeconds, closing_seconds AS closingSeconds
+        FROM games WHERE room_id = #{roomId} AND status = 'PLAYING'
+    </select>
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO games (room_id, category_id, topic_id, question, assumptions, side_a_label, side_b_label,
                            opening_seconds, debate_seconds, closing_seconds, status, stage, stage_ends_at)

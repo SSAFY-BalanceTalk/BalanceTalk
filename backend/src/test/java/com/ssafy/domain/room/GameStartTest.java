@@ -1,5 +1,10 @@
 package com.ssafy.domain.room;
 
+import com.ssafy.domain.game.model.GameStage;
+import com.ssafy.domain.game.service.GameStageScheduler;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +63,96 @@ class GameStartTest extends RoomApiTestSupport {
         mvc.perform(put(path, "CLOSING").with(asUser(1))).andExpect(status().isOk());
         mvc.perform(put(path, "CLOSING").with(asUser(6))).andExpect(jsonPath("$.status").value("JUDGING"));
         mvc.perform(put(path, "CLOSING").with(asUser(6))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void scheduledTaskRunsWithoutClientRequest() throws Exception {
+        gameService.start(1, 1);
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(GameStageScheduler.class, () -> scheduler);
+            context.refresh();
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (gameService.current(1, 1).stage() == GameStage.OPENING && System.nanoTime() < deadline) {
+                Thread.sleep(50);
+            }
+            assertEquals(GameStage.FREE_DEBATE, gameService.current(1, 1).stage());
+        }
+    }
+
+    @Test
+    void concurrentSecondVoteAndTimeoutAdvanceOnlyOnce() throws Exception {
+        gameService.start(1, 1);
+        gameService.vote(1, 1, 1, GameStage.OPENING, true);
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        var barrier = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var expiration = executor.submit(() -> {
+                barrier.await();
+                gameService.expire(1);
+                return null;
+            });
+            var vote = executor.submit(() -> {
+                barrier.await();
+                return mvc.perform(put(URL + "/1/stages/OPENING/skip?agreed=true").with(asUser(6)))
+                        .andReturn().getResponse().getStatus();
+            });
+            expiration.get();
+            int status = vote.get();
+            assertTrue(status == 200 || status == 409);
+        }
+        var state = gameService.current(1, 6);
+        assertEquals(GameStage.FREE_DEBATE, state.stage());
+        assertFalse(state.mySkip() || state.opponentSkip());
+    }
+
+    private void expireStage() {
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        scheduler.tick();
+    }
+
+    @Test
+    void deadlineAdvancesOnceAndResetsVotes() throws Exception {
+        mvc.perform(post(URL).with(asUser(1))).andExpect(status().isOk());
+        mvc.perform(put(URL + "/1/stages/OPENING/skip?agreed=true").with(asUser(1)));
+        scheduler.tick();
+        assertTrue(gameService.current(1, 1).mySkip());
+        db.execute("UPDATE rooms SET debate_seconds=999 WHERE id=1");
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        var deadline = gameService.current(1, 1).endsAt();
+        scheduler.tick();
+        gameService.expire(1);
+        var game = gameService.current(1, 1);
+        assertEquals("FREE_DEBATE", game.stage().name());
+        assertFalse(game.mySkip());
+        assertEquals(deadline.plusSeconds(180), game.endsAt());
+        expireStage();
+        assertEquals("CLOSING", gameService.current(1, 6).stage().name());
+        expireStage();
+        scheduler.tick();
+        assertEquals("JUDGING", gameService.current(1, 1).status());
+    }
+
+    @Test
+    void lateVoteAndStaleTimerCannotSkipTwice() throws Exception {
+        mvc.perform(post(URL).with(asUser(1))).andExpect(status().isOk());
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        mvc.perform(put(URL + "/1/stages/OPENING/skip?agreed=true").with(asUser(6)))
+                .andExpect(jsonPath("$.stage").value("FREE_DEBATE"))
+                .andExpect(jsonPath("$.mySkip").value(false));
+        gameService.expire(1);
+        assertEquals("FREE_DEBATE", gameService.current(1, 1).stage().name());
+        gameService.leave(1, 1, 6);
+        gameService.expire(1);
+        assertEquals("CANCELLED", db.queryForObject("SELECT status FROM games", String.class));
+    }
+
+    @Test
+    void missedDeadlinesCatchUpAfterRestart() throws Exception {
+        mvc.perform(post(URL).with(asUser(1))).andExpect(status().isOk());
+        db.execute("UPDATE games SET stage_ends_at = '2020-01-01 00:00:00'");
+        scheduler.tick();
+        assertEquals("JUDGING", gameService.current(1, 6).status());
     }
 
     @Test
