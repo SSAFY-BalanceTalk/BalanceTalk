@@ -1,3 +1,4 @@
+import { gameReview } from '../api/judgment.js'
 import * as api from '../api/room.js'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -129,6 +130,9 @@ export const useLobbyStore = defineStore('lobby', () => {
       if (version !== revision) return
       if (mine?.room?.status === 'PLAYING') {
         mine.game = await api.currentGame(mine.room.roomId)
+        if (mine.game.stage === 'CLOSING' || mine.game.status !== 'PLAYING') {
+          mine.game.review = await gameReview(mine.game.gameId)
+        }
         if (version !== revision) return
       }
       current.value = mine || null

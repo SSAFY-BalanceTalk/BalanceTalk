@@ -53,12 +53,13 @@ onBeforeRouteLeave(async () => {
     await new Promise(resolve => watch(() => lobby.busy, resolve, { once: true }))
   }
   if (!lobby.active || lobby.active.id !== props.id) return true
-  if (lobby.active.game && !window.confirm('나가면 경기가 무효 처리됩니다. 나갈까요?')) return false
+  if (['PLAYING', 'JUDGING'].includes(lobby.active.game?.status) && !window.confirm('나가면 경기가 무효 처리됩니다. 나갈까요?')) return false
   return lobby.leave()
 })
 onBeforeUnmount(() => {
   if (props.id) {
     battle.stop()
+    if (battle.isJudgeModalOpen) battle.closeJudgeModal()
     battle.stage = 'waiting'
   }
   else battle.endPractice()
@@ -119,7 +120,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 
     <!-- 단계 진행 -->
     <section v-if="!isPractice" class="surface flex flex-wrap items-center justify-center gap-3 px-4 py-3">
-        <p v-if="currentRoom.game?.status === 'JUDGING'" class="font-bold">모든 단계를 마쳤어요. 판정 대기 중입니다.</p>
+        <p v-if="currentPhase === 4" class="font-bold">모든 토론 단계를 마쳤어요.</p>
         <template v-else-if="currentRoom.game">
             <span class="text-sm font-bold" aria-live="polite">
                 {{ phaseTimeLeft === 0 ? '다음 단계로 넘어가는 중이에요.'
@@ -284,7 +285,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
             </div>
 
             <p v-if="!isPractice && (currentPhase === 2 || currentPhase === 4)" class="text-center text-sm text-beige-600">
-                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' :
+                {{ currentPhase === 4 ? '판정 결과를 확인해 주세요.' :
                     !chat.connected.value ? '채팅 연결 중…' : chat.sending.value ? '전송 중…' : chatInput.length + ' / 300자' }}
             </p>
             <form v-if="isPractice || currentPhase === 2"

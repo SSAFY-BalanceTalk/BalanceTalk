@@ -1,5 +1,7 @@
 import http from './http.js'
 
+export const gameReview = id => http.get(`/api/games/${id}/review`).then(res => res.data)
+
 // AI가 답할 때까지 기다리는 최대 시간. 보통 수십 초 안에 끝납니다.
 const AI_TIMEOUT = 120_000
 

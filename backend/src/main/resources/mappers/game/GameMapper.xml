@@ -37,15 +37,18 @@
                             WHEN 'CLOSING' THEN oc.user_id IS NOT NULL ELSE FALSE END AS opponentSubmitted,
                CASE WHEN g.stage != 'OPENING' THEN CASE p.side WHEN 'A' THEN mo.content ELSE oo.content END END AS openingA,
                CASE WHEN g.stage != 'OPENING' THEN CASE p.side WHEN 'B' THEN mo.content ELSE oo.content END END AS openingB,
-               CASE WHEN g.status = 'JUDGING' THEN CASE p.side WHEN 'A' THEN mc.content ELSE oc.content END END AS closingA,
-               CASE WHEN g.status = 'JUDGING' THEN CASE p.side WHEN 'B' THEN mc.content ELSE oc.content END END AS closingB
+               CASE WHEN g.status IN ('JUDGING','FINISHED','JUDGMENT_FAILED') THEN CASE p.side WHEN 'A' THEN mc.content ELSE oc.content END END AS closingA,
+               CASE WHEN g.status IN ('JUDGING','FINISHED','JUDGMENT_FAILED') THEN CASE p.side WHEN 'B' THEN mc.content ELSE oc.content END END AS closingB
         FROM games g JOIN game_players p ON p.game_id = g.id
         JOIN game_players other_player ON other_player.game_id = g.id AND other_player.user_id != p.user_id
         LEFT JOIN arguments mo ON mo.game_id = g.id AND mo.user_id = p.user_id AND mo.stage = 'OPENING'
         LEFT JOIN arguments oo ON oo.game_id = g.id AND oo.user_id = other_player.user_id AND oo.stage = 'OPENING'
         LEFT JOIN arguments mc ON mc.game_id = g.id AND mc.user_id = p.user_id AND mc.stage = 'CLOSING'
         LEFT JOIN arguments oc ON oc.game_id = g.id AND oc.user_id = other_player.user_id AND oc.stage = 'CLOSING'
-        WHERE g.room_id = #{roomId} AND g.status IN ('PLAYING','JUDGING') AND p.user_id = #{userId}
+        WHERE g.room_id = #{roomId} AND g.status IN ('PLAYING','JUDGING','FINISHED','JUDGMENT_FAILED')
+          AND p.user_id = #{userId}
+          AND EXISTS (SELECT 1 FROM room_members m WHERE m.room_id = g.room_id AND m.user_id = p.user_id)
+          AND g.id = (SELECT MAX(latest.id) FROM games latest WHERE latest.room_id = #{roomId})
     </select>
     <update id="setRoomStatus">
         UPDATE rooms SET status = #{status} WHERE id = #{roomId}

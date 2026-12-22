@@ -245,7 +245,24 @@ export const useBattleStore = defineStore('battle', () => {
     stage.value = 'playing'
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
-    currentPhase.value = game.status === 'JUDGING' ? 4 : ['OPENING', 'FREE_DEBATE', 'CLOSING'].indexOf(game.stage) + 1
+    const { summary, result } = game.review ?? {}
+    if (summary) {
+      aiMidSummary.value = { sideASummary: summary.summaryA, sideBSummary: summary.summaryB }
+      summaryStatus.value = 'done'
+    }
+    if (game.status !== 'PLAYING') {
+      isJudgeModalOpen.value = true
+      if (game.status === 'JUDGMENT_FAILED') {
+        judgeStatus.value = 'error'
+        judgeErrorMessage.value = '판정에 실패해 승자와 카드가 결정되지 않았어요.'
+      } else if (result) {
+        judgeResult.value = result
+        judgeStatus.value = 'done'
+      } else {
+        judgeStatus.value = 'loading'
+      }
+    }
+    currentPhase.value = game.status !== 'PLAYING' ? 4 : ['OPENING', 'FREE_DEBATE', 'CLOSING'].indexOf(game.stage) + 1
     // 서버 시각과 종료 시각의 차이로 표시만 갱신한다. 연습용 자동 전환은 실행하지 않는다.
     const end = Date.now() + Date.parse(game.endsAt) - Date.parse(game.serverTime)
     const update = () => {
