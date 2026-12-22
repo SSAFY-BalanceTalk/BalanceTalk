@@ -1,5 +1,6 @@
 package com.ssafy.domain.chat.dto;
 
-public record ChatMessageResponse() {
+import java.time.Instant;
 
-}
+public record ChatMessageResponse(long gameId, long messageId, String clientMessageId,
+                                  String side, String content, Instant createdAt) {}

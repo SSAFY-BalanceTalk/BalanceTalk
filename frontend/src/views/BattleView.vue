@@ -7,6 +7,7 @@ import ClaimArt from '../components/ClaimArt.vue'
 import ReadyRoom from '../components/ReadyRoom.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useBattleStore } from '../stores/battle.js'
+import { useGameChat } from '../api/gameChat.js'
 import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
 
@@ -25,6 +26,10 @@ const {
 const { setPhase, sendChatMessage, finishBattleAndJudge, requestSummary, startPractice } = battle
 const { getCategoryLabel } = lobby
 
+const chat = useGameChat(battle)
+const chatLocked = computed(() => !isPractice.value &&
+  (!chat.connected.value || chat.sending.value || !phaseTimeLeft.value))
+
 if (props.id) {
   watch(() => lobby.active?.game, game => {
     if (lobby.active?.id === props.id) battle.syncGame(game)
@@ -32,11 +37,13 @@ if (props.id) {
   useRoomEvents(`/topic/rooms/${props.id}`, async () => {
     try {
       await lobby.refresh()
-      if (!lobby.active || lobby.active.id !== props.id) router.replace({ name: 'lobby' })
+      if (!lobby.active || lobby.active.id !== props.id) return router.replace({ name: 'lobby' })
+      await nextTick()
+      await chat.history()
     } catch {
       // 일시적인 조회 실패는 다음 주기에 재시도한다.
     }
-  }, 2500)
+  }, 2500, chat)
 }
 
 onBeforeRouteUpdate(to => to.params.id === props.id)
@@ -257,7 +264,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                             :class="msg.side === 'A'
                                 ? 'rounded-2xl rounded-bl-xs bg-tide-600 text-white'
                                 : 'rounded-2xl rounded-br-xs border border-clay-200 bg-clay-50 text-beige-900'"
-                            class="px-4 py-2.5 text-sm leading-relaxed shadow-xs">
+                            class="break-words px-4 py-2.5 text-sm leading-relaxed shadow-xs">
                             {{ msg.text }}
                         </div>
                         <span class="px-1 text-[10px] text-beige-500">{{ msg.time }}</span>
@@ -277,22 +284,24 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
             </div>
 
             <p v-if="!isPractice && (currentPhase === 2 || currentPhase === 4)" class="text-center text-sm text-beige-600">
-                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' : '실시간 채팅은 준비 중이에요.' }}
+                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' :
+                    !chat.connected.value ? '채팅 연결 중…' : chat.sending.value ? '전송 중…' : chatInput.length + ' / 300자' }}
             </p>
-            <form v-if="isPractice"
-                @submit.prevent="sendChatMessage"
+            <form v-if="isPractice || currentPhase === 2"
+                @submit.prevent="isPractice ? sendChatMessage() : chat.send()"
                 :class="isInputLocked ? 'opacity-70' : 'focus-within:border-olive-600 focus-within:ring-4 focus-within:ring-olive-600/10'"
                 class="flex items-center gap-2 rounded-2xl border border-beige-300 bg-white/80 p-1.5 pl-4 shadow-card transition">
                 <input
                     v-model="chatInput"
                     type="text"
-                    :disabled="isInputLocked"
+                    :disabled="isInputLocked || (!isPractice && !phaseTimeLeft)"
+                    :readonly="!isPractice && chat.sending.value"
                     :maxlength="inputMaxLength"
                     :placeholder="phaseInputPlaceholder"
                     class="min-w-0 flex-1 bg-transparent py-2 text-sm text-beige-900 placeholder:text-beige-500 focus:outline-none disabled:cursor-not-allowed">
                 <button
                     type="submit"
-                    :disabled="isInputLocked"
+                    :disabled="isInputLocked || chatLocked || !chatInput.trim()"
                     class="btn btn-md btn-primary shrink-0 rounded-xl">
                     {{ submitButtonLabel }}
                 </button>

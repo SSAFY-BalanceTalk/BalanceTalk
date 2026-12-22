@@ -4,8 +4,8 @@ import { API_BASE_URL, TOKEN_KEY } from './http.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useLobbyStore } from '../stores/lobby.js'
 
-// STOMP 메시지는 갱신 신호다. 실제 데이터는 회원별 REST 응답에서 가져온다.
-export function useRoomEvents(destination, refresh, fallbackMs) {
+// 방 상태는 REST로 갱신하고, 채팅은 같은 연결에서 개인 큐로 받는다.
+export function useRoomEvents(destination, refresh, fallbackMs, chat) {
   const auth = useAuthStore()
   const lobby = useLobbyStore()
   watch(() => auth.isLoggedIn, (loggedIn, _, cleanup) => {
@@ -50,15 +50,20 @@ export function useRoomEvents(destination, refresh, fallbackMs) {
       onConnect: () => {
         if (stopped) return
         client.subscribe(destination, sync)
+        chat?.connect(client)
         // 구독 전후에 놓친 변경과 토큰 만료를 주기적으로 확인한다.
         schedule(30000)
         sync()
       },
-      onWebSocketClose: () => schedule(fallbackMs),
+      onWebSocketClose: () => {
+        chat?.disconnect()
+        schedule(fallbackMs)
+      },
     })
     cleanup(() => {
       stopped = true
       stopBusy()
+      chat?.disconnect()
       clearInterval(timer)
       void client.deactivate()
     })
