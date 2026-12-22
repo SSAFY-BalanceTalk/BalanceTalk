@@ -149,7 +149,8 @@ public class RoomServiceImpl implements RoomService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leaveGame(long userId, long roomId, long gameId) {
-        if (memberMapper.lockUser(userId) == null || !"PLAYING".equals(roomMapper.lockActiveRoomStatus(roomId))) {
+        // 퇴장 요청 직전에 판정이 끝나 방이 대기 상태로 돌아왔어도 해당 경기의 퇴장으로 처리한다.
+        if (memberMapper.lockUser(userId) == null || roomMapper.lockActiveRoomStatus(roomId) == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         var members = memberMapper.findMembers(roomId);

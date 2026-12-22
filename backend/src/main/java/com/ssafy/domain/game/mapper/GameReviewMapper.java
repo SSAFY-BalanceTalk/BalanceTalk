@@ -16,6 +16,7 @@ public interface GameReviewMapper {
     List<DebateMessage> messages(long id);
     List<Task> pending();
     String status(long id);
+    long roomId(long id);
     int finish(long id);
     int fail(long id);
     List<Task> interrupted(java.time.Instant cutoff);
