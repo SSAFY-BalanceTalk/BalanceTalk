@@ -1,5 +1,9 @@
 package com.ssafy.domain.room;
 
+import com.ssafy.domain.game.controller.GameController;
+import com.ssafy.domain.game.mapper.GameMapper;
+import com.ssafy.domain.game.service.GameServiceImpl;
+import com.ssafy.domain.game.service.GameService;
 import com.ssafy.domain.room.controller.RoomController;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
@@ -48,9 +52,9 @@ abstract class RoomApiTestSupport {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
         db = new JdbcTemplate(source);
-        db.execute("CREATE TABLE users(id BIGINT, nickname VARCHAR(12))");
+        db.execute("CREATE TABLE users(id BIGINT NOT NULL, nickname VARCHAR(12))");
         db.execute("""
-                CREATE TABLE rooms(id BIGINT, category_id BIGINT, title VARCHAR(30), status VARCHAR(20),
+                CREATE TABLE rooms(id BIGINT NOT NULL, category_id BIGINT, title VARCHAR(30), status VARCHAR(20),
                     visibility VARCHAR(10), password_hash VARCHAR(100), invite_code VARCHAR(20) UNIQUE, opening_seconds INT DEFAULT 60, debate_seconds INT DEFAULT 180,
                     closing_seconds INT DEFAULT 60, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, closed_at TIMESTAMP)
                 """);
@@ -71,7 +75,7 @@ abstract class RoomApiTestSupport {
         config.setMapUnderscoreToCamelCase(true);
         factory.setConfiguration(config);
         factory.setDataSource(source);
-        factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath:/mappers/room/*.xml"));
+        factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath:/mappers/**/*.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
         var service = new RoomServiceImpl(session.getMapper(RoomMapper.class), session.getMapper(RoomMemberMapper.class), event -> {});
         var transaction = new TransactionInterceptor();
@@ -79,7 +83,11 @@ abstract class RoomApiTestSupport {
         transaction.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
         var proxy = new ProxyFactory(service);
         proxy.addAdvice(transaction);
-        mvc = MockMvcBuilders.standaloneSetup(new RoomController((RoomService) proxy.getProxy()))
+        var roomService = (RoomService) proxy.getProxy();
+        var game = new ProxyFactory(new GameServiceImpl(session.getMapper(GameMapper.class),
+                session.getMapper(RoomMapper.class), session.getMapper(RoomMemberMapper.class), roomService, event -> {}));
+        game.addAdvice(transaction);
+        mvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService), new GameController((GameService) game.getProxy()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .addFilters(new SecurityContextHolderFilter(contexts))
                 .build();

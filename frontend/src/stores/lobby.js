@@ -54,7 +54,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     const data = current.value
     if (!data?.room) return null
     return { ...mapRoom({ ...data.room, visibility: data.visibility }), members: data.room.members,
-      inviteCode: data.inviteCode, topicId: data.selectedTopicId }
+      game: data.game, inviteCode: data.inviteCode, topicId: data.selectedTopicId }
   })
 
   // 카테고리 목록과 카테고리별 주제를 한 번에 불러옵니다. 주제가 수십 개라 미리 다 받아 둡니다.
@@ -127,6 +127,10 @@ export const useLobbyStore = defineStore('lobby', () => {
     try {
       const [mine, rows] = await Promise.all([api.myRoom(), list ? api.listRooms() : null])
       if (version !== revision) return
+      if (mine?.room?.status === 'PLAYING') {
+        mine.game = await api.currentGame(mine.room.roomId)
+        if (version !== revision) return
+      }
       current.value = mine || null
       if (rows) summaries.value = rows
     } finally {
@@ -217,6 +221,14 @@ export const useLobbyStore = defineStore('lobby', () => {
     f.password = ''
   })
 
+  const voteSkip = () => mutate(async () => {
+    const { id, game } = active.value
+    current.value.game = await api.voteSkip(id, game)
+  })
+  const startGame = () => mutate(async () => {
+    const game = await api.startGame(active.value.id)
+    current.value = { ...current.value, room: { ...current.value.room, status: 'PLAYING' }, game }
+  })
   const ready = value => mutate(async () => {
     await api.setReady(active.value.id, value)
     await refresh(false, true)
@@ -227,7 +239,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   })
   const leave = () => mutate(async () => {
     try {
-      await api.leaveRoom(active.value.id)
+      if (active.value.game) await api.leaveGame(active.value.id, active.value.game.gameId)
+      else await api.leaveRoom(active.value.id)
     } catch (error) {
       if (error.response?.status !== 404) throw error
     }
@@ -238,7 +251,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
     getCategoryLabel, getTopicsByCategory, findRoom, active, busy, editing, refresh, enter, byCode,
-    openForm, saveForm, ready, renew, leave,
+    openForm, saveForm, startGame, voteSkip, ready, renew, leave,
     newRoomForm, newRoomError, formattedNewRoomTotalTime,
   }
 })

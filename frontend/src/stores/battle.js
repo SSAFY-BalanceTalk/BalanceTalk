@@ -71,6 +71,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   const phaseGuideText = computed(() => {
     const d = phaseDurations.value
+    if (currentPhase.value === 4) return '판정 대기 중'
     if (currentPhase.value === 1) return `📌 1단계 (${d.step1}초) · 핵심 근거 1회 작성`
     if (currentPhase.value === 2) return `🔥 2단계 (${d.step2}초) · 자유 반박 배틀`
     return `🏁 3단계 (${d.step3}초) · 최후 변론 1회 작성`
@@ -226,6 +227,34 @@ export const useBattleStore = defineStore('battle', () => {
     stage.value = 'waiting'
   }
 
+  const syncGame = game => {
+    if (!game) {
+      if (stage.value === 'playing') {
+        reset()
+        stage.value = 'waiting'
+        ui.showToast('상대방이 나가서 경기가 무효 처리됐어요.')
+      }
+      return
+    }
+    if (stage.value !== 'playing') reset()
+    stage.value = 'playing'
+    battleTopic.value = { ...game, id: game.topicId }
+    mySide.value = game.mySide
+    currentPhase.value = game.status === 'JUDGING' ? 4 : ['OPENING', 'FREE_DEBATE', 'CLOSING'].indexOf(game.stage) + 1
+    // 서버 시각과 종료 시각의 차이로 표시만 갱신한다. 연습용 자동 전환은 실행하지 않는다.
+    const end = Date.now() + Date.parse(game.endsAt) - Date.parse(game.serverTime)
+    const update = () => {
+      phaseTimeLeft.value = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      timeLeft.value = phaseTimeLeft.value
+        + (currentPhase.value < 2 ? phaseDurations.value.step2 : 0)
+        + (currentPhase.value < 3 ? phaseDurations.value.step3 : 0)
+      if (!phaseTimeLeft.value) stop()
+    }
+    stop()
+    timer = setInterval(update, 1000)
+    update()
+  }
+
   const toggleReady = () => lobby.ready(!meReady.value)
 
   const sendChatMessage = () => {
@@ -278,7 +307,7 @@ export const useBattleStore = defineStore('battle', () => {
     chatInput, chatMessages, isJudgeModalOpen,
     stage, opponentJoined, opponentReady, meReady, isHost,
     opponentName, formattedTimer, phaseGuideText, isInputLocked, inputMaxLength, phaseInputPlaceholder, submitButtonLabel,
-    toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, closeJudgeModal,
+    syncGame, toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, closeJudgeModal,
     requestSummary, requestJudgment, startPractice, endPractice, findStatement,
   }
 })

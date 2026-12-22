@@ -26,6 +26,9 @@ const { setPhase, sendChatMessage, finishBattleAndJudge, requestSummary, startPr
 const { getCategoryLabel } = lobby
 
 if (props.id) {
+  watch(() => lobby.active?.game, game => {
+    if (lobby.active?.id === props.id) battle.syncGame(game)
+  }, { immediate: true })
   useRoomEvents(`/topic/rooms/${props.id}`, async () => {
     try {
       await lobby.refresh()
@@ -43,10 +46,14 @@ onBeforeRouteLeave(async () => {
     await new Promise(resolve => watch(() => lobby.busy, resolve, { once: true }))
   }
   if (!lobby.active || lobby.active.id !== props.id) return true
+  if (lobby.active.game && !window.confirm('나가면 경기가 무효 처리됩니다. 나갈까요?')) return false
   return lobby.leave()
 })
 onBeforeUnmount(() => {
-  if (props.id) battle.stop()
+  if (props.id) {
+    battle.stop()
+    battle.stage = 'waiting'
+  }
   else battle.endPractice()
 })
 
@@ -76,6 +83,12 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 
     <template v-else>
 
+    <section v-if="!isPractice" class="surface p-4 text-center">
+        <h2 class="text-lg font-black">{{ battleTopic.question }}</h2>
+        <p v-if="battleTopic.assumptions" class="text-sm">{{ battleTopic.assumptions }}</p>
+        <p class="font-bold text-olive-700">내 역할은 {{ mySide }}측 · {{ battleTopic['side' + mySide] }}</p>
+    </section>
+
     <!-- 방 정보 -->
     <section class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -92,16 +105,32 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 <span class="font-mono text-base font-black tabular-nums text-beige-900">{{ formattedTimer }}</span>
             </div>
             <button v-if="isPractice" @click="startPractice" class="btn btn-md btn-outline">다른 주제</button>
-            <button @click="finishBattleAndJudge" class="btn btn-md btn-dark">종료 & 판정</button>
+            <button v-if="isPractice" @click="finishBattleAndJudge" class="btn btn-md btn-dark">종료 & 판정</button>
+            <button v-else @click="router.push({ name: 'lobby' })" class="btn btn-md btn-outline">나가기</button>
         </div>
     </section>
 
     <!-- 단계 진행 -->
+    <section v-if="!isPractice" class="surface flex flex-wrap items-center justify-center gap-3 px-4 py-3">
+        <p v-if="currentRoom.game?.status === 'JUDGING'" class="font-bold">모든 단계를 마쳤어요. 판정 대기 중입니다.</p>
+        <template v-else-if="currentRoom.game">
+            <span class="text-sm font-bold" aria-live="polite">
+                {{ currentRoom.game.mySkip ? '상대방의 동의를 기다리고 있어요.'
+                    : currentRoom.game.opponentSkip ? '상대방이 단계 건너뛰기를 요청했어요.'
+                    : '두 사람이 동의하면 다음 단계로 넘어가요.' }}
+            </span>
+            <button :disabled="lobby.busy" @click="lobby.voteSkip()" class="btn btn-md"
+                    :class="currentRoom.game.mySkip ? 'btn-outline' : 'btn-primary'">
+                {{ currentRoom.game.mySkip ? '동의 취소' : currentRoom.game.opponentSkip ? '건너뛰기 동의' : '단계 건너뛰기' }}
+            </button>
+        </template>
+    </section>
+
     <section class="surface grid grid-cols-3 gap-1.5 p-1.5">
         <button
             v-for="step in steps"
             :key="step.no"
-            @click="setPhase(step.no)"
+            :disabled="!isPractice" @click="setPhase(step.no)"
             :class="currentPhase === step.no
                 ? 'bg-forest-800 text-beige-50 shadow-card'
                 : currentPhase > step.no
@@ -145,8 +174,8 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
         <!-- 나 (A측) -->
         <aside class="order-1 flex flex-col gap-3 rounded-2xl border border-tide-200 bg-tide-50 p-3 shadow-card sm:p-4 lg:col-span-3">
             <div class="flex items-center justify-between gap-1">
-                <span class="badge bg-tide-600 text-white">{{ isPractice ? 'A측' : 'A · 나' }}</span>
-                <span v-if="!isPractice" class="truncate text-xs font-bold text-tide-700">{{ currentUser.nickname }}</span>
+                <span class="badge bg-tide-600 text-white">{{ isPractice ? 'A측' : mySide === 'A' ? 'A · 나' : 'A · 상대' }}</span>
+                <span v-if="!isPractice" class="truncate text-xs font-bold text-tide-700">{{ mySide === 'A' ? currentUser.nickname : opponentName }}</span>
             </div>
 
             <div class="aspect-square w-full overflow-hidden rounded-xl border border-tide-200 bg-white">
@@ -224,7 +253,10 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                     class="btn btn-sm">{{ side }}측</button>
             </div>
 
-            <form
+            <p v-if="!isPractice" class="text-center text-sm text-beige-600">
+                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' : currentPhase === 2 ? '실시간 채팅은 준비 중이에요.' : '실시간 변론 제출은 준비 중이에요.' }}
+            </p>
+            <form v-else
                 @submit.prevent="sendChatMessage"
                 :class="isInputLocked ? 'opacity-70' : 'focus-within:border-olive-600 focus-within:ring-4 focus-within:ring-olive-600/10'"
                 class="flex items-center gap-2 rounded-2xl border border-beige-300 bg-white/80 p-1.5 pl-4 shadow-card transition">
@@ -247,8 +279,8 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
         <!-- 상대 (B측) -->
         <aside class="order-2 flex flex-col gap-3 rounded-2xl border border-clay-200 bg-clay-50 p-3 shadow-card sm:p-4 lg:order-3 lg:col-span-3">
             <div class="flex items-center justify-between gap-1">
-                <span class="badge bg-clay-600 text-white">{{ isPractice ? 'B측' : 'B · 상대' }}</span>
-                <span class="truncate text-xs font-bold text-clay-700">{{ opponentName }}</span>
+                <span class="badge bg-clay-600 text-white">{{ isPractice ? 'B측' : mySide === 'B' ? 'B · 나' : 'B · 상대' }}</span>
+                <span class="truncate text-xs font-bold text-clay-700">{{ mySide === 'B' ? currentUser.nickname : opponentName }}</span>
             </div>
 
             <div class="aspect-square w-full overflow-hidden rounded-xl border border-clay-200 bg-white">
