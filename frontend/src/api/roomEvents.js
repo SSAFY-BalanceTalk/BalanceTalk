@@ -1,6 +1,6 @@
 import { Client } from '@stomp/stompjs'
 import { watch } from 'vue'
-import { API_BASE_URL, TOKEN_KEY } from './http.js'
+import { API_BASE_URL, freshAccessToken } from './http.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useLobbyStore } from '../stores/lobby.js'
 
@@ -44,8 +44,8 @@ export function useRoomEvents(destination, refresh, fallbackMs, chat) {
       heartbeatOutgoing: 10000,
       reconnectDelay: 4000,
       connectionTimeout: 8000,
-      beforeConnect: () => {
-        client.connectHeaders = { Authorization: 'Bearer ' + localStorage.getItem(TOKEN_KEY) }
+      beforeConnect: async () => {
+        client.connectHeaders = { Authorization: 'Bearer ' + await freshAccessToken() }
       },
       onConnect: () => {
         if (stopped) return

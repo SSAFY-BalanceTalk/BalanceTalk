@@ -1,15 +1,21 @@
 <script setup>
-import { onMounted, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import ClaimArt from '../components/ClaimArt.vue'
+import { fetchMyStats } from '../api/user.js'
 import { getRarity } from '../utils/claimArt.js'
+import { getGrade } from '../utils/grade.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useCardStore } from '../stores/cards.js'
 import { useLobbyStore } from '../stores/lobby.js'
+import { useUiStore } from '../stores/ui.js'
+import { NICKNAME_MAX, nicknameError } from '../utils/nickname.js'
 
 const router = useRouter()
-const { currentUser, isLoggedIn } = storeToRefs(useAuthStore())
+const auth = useAuthStore()
+const ui = useUiStore()
+const { currentUser, isLoggedIn } = storeToRefs(auth)
 const cardStore = useCardStore()
 const { selectedCardDetail, collectedCards } = storeToRefs(cardStore)
 const { getCategoryLabel } = useLobbyStore()
@@ -18,7 +24,58 @@ const { getCategoryLabel } = useLobbyStore()
 watch(isLoggedIn, (loggedIn) => { if (!loggedIn) router.replace({ name: 'lobby' }) })
 
 // 카드는 서버가 판정 뒤에 저장하므로, 도감에 들어올 때마다 최신 목록을 다시 불러옵니다.
-onMounted(() => { if (isLoggedIn.value) cardStore.loadMyCards() })
+onMounted(() => {
+  if (!isLoggedIn.value) return
+  cardStore.loadMyCards()
+  loadStats()
+})
+
+// 전적: 불러오기 전이나 실패했을 때는 숫자 대신 '-'를 보여 줍니다.
+const stats = ref(null)
+const loadStats = async () => {
+  try {
+    stats.value = await fetchMyStats()
+  } catch (e) {
+    if (e.response?.status !== 401) ui.showToast('전적을 불러오지 못했어요.')
+  }
+}
+const averageScore = computed(() => stats.value?.averageScore?.toFixed(1) ?? '-')
+
+// 닉네임 변경: 이름 자리에서 바로 고칩니다.
+const isEditingNickname = ref(false)
+const nicknameInput = ref('')
+const nicknameMessage = ref('')
+const isSavingNickname = ref(false)
+const nicknameField = ref(null)
+
+const startEditNickname = async () => {
+  nicknameInput.value = currentUser.value.nickname
+  nicknameMessage.value = ''
+  isEditingNickname.value = true
+  await nextTick()
+  nicknameField.value?.select()
+}
+
+const saveNickname = async () => {
+  if (isSavingNickname.value) return
+  const value = nicknameInput.value.trim()
+  nicknameMessage.value = nicknameError(value)
+  if (nicknameMessage.value) return
+  if (value === currentUser.value.nickname) {
+    isEditingNickname.value = false
+    return
+  }
+  isSavingNickname.value = true
+  try {
+    await auth.saveNickname(value)
+    isEditingNickname.value = false
+    ui.showToast('닉네임을 바꿨어요.')
+  } catch {
+    nicknameMessage.value = '저장하지 못했어요. 다시 시도해 주세요.'
+  } finally {
+    isSavingNickname.value = false
+  }
+}
 
 const frameClass = {
   legend: 'border-2 border-[#C9A227] bg-gradient-to-b from-[#FFF4D2] to-white',
@@ -44,8 +101,21 @@ const rarityBadge = {
                     {{ currentUser.nickname.charAt(0) }}
                 </div>
                 <div>
-                    <span class="badge bg-olive-600 text-white">🥈 실버 토론가</span>
-                    <h2 class="mt-1.5 text-2xl font-black tracking-tight sm:text-[28px]">{{ currentUser.nickname }}</h2>
+                    <span v-if="stats" class="badge bg-olive-600 text-white">{{ getGrade(stats.winCount) }}</span>
+                    <div v-if="!isEditingNickname" class="mt-1.5 flex items-center gap-2">
+                        <h2 class="text-2xl font-black tracking-tight sm:text-[28px]">{{ currentUser.nickname }}</h2>
+                        <button type="button" @click="startEditNickname" class="rounded-full bg-beige-50/10 px-2.5 py-1 text-[11px] font-bold text-beige-200 ring-1 ring-inset ring-beige-50/15 transition hover:bg-beige-50/20">
+                            닉네임 변경
+                        </button>
+                    </div>
+                    <form v-else @submit.prevent="saveNickname" @keydown.esc="isEditingNickname = false" class="mt-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input ref="nicknameField" v-model="nicknameInput" type="text" :maxlength="NICKNAME_MAX" aria-label="새 닉네임" class="field w-44 text-beige-900">
+                            <button type="submit" :disabled="isSavingNickname" class="btn btn-sm btn-primary">{{ isSavingNickname ? '저장 중...' : '저장' }}</button>
+                            <button type="button" :disabled="isSavingNickname" @click="isEditingNickname = false" class="btn btn-sm text-beige-200 hover:bg-beige-50/10">취소</button>
+                        </div>
+                        <p class="mt-1.5 text-xs font-semibold" :class="nicknameMessage ? 'text-red-300' : 'text-beige-200/80'">{{ nicknameMessage || '2~12자로 입력해 주세요.' }}</p>
+                    </form>
                 </div>
             </div>
 
@@ -56,11 +126,11 @@ const rarityBadge = {
                 </div>
                 <div class="px-4 sm:px-6">
                     <dt class="text-[11px] font-bold text-beige-200/80">승리</dt>
-                    <dd class="mt-0.5 text-xl font-black tabular-nums">{{ collectedCards.length }}<span class="ml-0.5 text-xs font-bold text-beige-200/80">승</span></dd>
+                    <dd class="mt-0.5 text-xl font-black tabular-nums">{{ stats?.winCount ?? '-' }}<span class="ml-0.5 text-xs font-bold text-beige-200/80">승</span></dd>
                 </div>
                 <div class="px-4 sm:px-6">
                     <dt class="text-[11px] font-bold text-beige-200/80">평균 점수</dt>
-                    <dd class="mt-0.5 text-xl font-black tabular-nums">86.5<span class="ml-0.5 text-xs font-bold text-beige-200/80">점</span></dd>
+                    <dd class="mt-0.5 text-xl font-black tabular-nums">{{ averageScore }}<span v-if="averageScore !== '-'" class="ml-0.5 text-xs font-bold text-beige-200/80">점</span></dd>
                 </div>
             </dl>
         </div>
