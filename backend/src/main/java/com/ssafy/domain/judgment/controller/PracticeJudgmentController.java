@@ -38,22 +38,14 @@ public class PracticeJudgmentController {
 
     @PostMapping("/summary")
     public DebateSummary summarize(@Valid @RequestBody PracticeDebateRequest request) {
-        TopicResponse topic = getTopic(request);
+        TopicResponse topic = topicService.getTopic(request.topicId());
         return callAi(() -> debateSummarizer.summarize(request.toStageData(topic)));
     }
 
     @PostMapping
     public JudgmentDetailResponse judge(@Valid @RequestBody PracticeDebateRequest request) {
-        TopicResponse topic = getTopic(request);
+        TopicResponse topic = topicService.getTopic(request.topicId());
         return callAi(() -> JudgmentDetailResponse.from(debateJudge.judge(request.toJudgmentData(topic))));
-    }
-
-    private TopicResponse getTopic(PracticeDebateRequest request) {
-        try {
-            return topicService.getTopic(request.topicId());
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "주제를 찾을 수 없습니다.", e);
-        }
     }
 
     /** AI 쪽 실패는 우리 서버 오류(500)와 구분해서 502로 응답한다. */

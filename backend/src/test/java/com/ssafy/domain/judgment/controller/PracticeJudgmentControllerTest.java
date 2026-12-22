@@ -7,6 +7,9 @@ import com.ssafy.domain.judgment.service.DebateSummarizer;
 import com.ssafy.domain.judgment.service.Verdict;
 import com.ssafy.domain.topic.dto.TopicResponse;
 import com.ssafy.domain.topic.service.TopicService;
+import com.ssafy.global.exception.BusinessException;
+import com.ssafy.global.exception.ErrorCode;
+import com.ssafy.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -34,7 +37,8 @@ class PracticeJudgmentControllerTest {
     private final DebateSummarizer summarizer = mock(DebateSummarizer.class);
     private final DebateJudge judge = mock(DebateJudge.class);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new PracticeJudgmentController(topicService, summarizer, judge)).build();
+            .standaloneSetup(new PracticeJudgmentController(topicService, summarizer, judge))
+            .setControllerAdvice(new GlobalExceptionHandler()).build();
 
     @BeforeEach
     void setUp() {
@@ -74,7 +78,7 @@ class PracticeJudgmentControllerTest {
 
     @Test
     void 없는_주제면_404다() throws Exception {
-        when(topicService.getTopic(1L)).thenThrow(new IllegalArgumentException("주제를 찾을 수 없습니다."));
+        when(topicService.getTopic(1L)).thenThrow(new BusinessException(ErrorCode.TOPIC_NOT_FOUND));
 
         send("", BODY.formatted("A")).andExpect(status().isNotFound());
     }

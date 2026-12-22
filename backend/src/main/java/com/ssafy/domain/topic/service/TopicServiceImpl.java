@@ -5,6 +5,8 @@ import com.ssafy.domain.topic.dto.TopicResponse;
 import com.ssafy.domain.topic.mapper.CategoryMapper;
 import com.ssafy.domain.topic.mapper.TopicMapper;
 import com.ssafy.domain.topic.model.Topic;
+import com.ssafy.global.exception.BusinessException;
+import com.ssafy.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +39,7 @@ public class TopicServiceImpl implements TopicService {
     @Override
     public TopicResponse getTopic(long topicId) {
         Topic topic = topicMapper.getTopicById(topicId)
-                .orElseThrow(() -> new IllegalArgumentException("주제를 찾을 수 없습니다."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TOPIC_NOT_FOUND));
         return TopicResponse.from(topic);
     }
 
@@ -45,11 +47,11 @@ public class TopicServiceImpl implements TopicService {
     public Topic pickRandomTopic(long categoryId) {
         validateCategory(categoryId);
         return topicMapper.getRandomTopicByCategoryId(categoryId)
-                .orElseThrow(() -> new IllegalStateException("이 카테고리에 사용할 수 있는 주제가 없습니다."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.TOPIC_NOT_AVAILABLE));
     }
 
     private void validateCategory(long categoryId) {
         categoryMapper.getCategoryById(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException("카테고리를 찾을 수 없습니다."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
     }
 }

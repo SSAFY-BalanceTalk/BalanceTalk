@@ -3,6 +3,8 @@ package com.ssafy.domain.user.service;
 import com.ssafy.domain.user.dto.UserResponse;
 import com.ssafy.domain.user.mapper.UserMapper;
 import com.ssafy.domain.user.model.User;
+import com.ssafy.global.exception.BusinessException;
+import com.ssafy.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +43,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponse setNickname(long id, String nickname) {
-        User user = userMapper.getUserById(id).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+        User user = userMapper.getUserById(id).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         user.updateNickname(nickname);
         userMapper.updateUser(user);
         return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), true);
@@ -50,7 +52,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserResponse getMe(long id) {
         User user = userMapper.getUserById(id)
-                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), user.isNicknameConfigured());
     }
 }
