@@ -2,11 +2,17 @@ package com.ssafy.domain.game.mapper;
 
 import com.ssafy.domain.game.dto.GameResponse;
 import com.ssafy.domain.game.model.Game;
+import com.ssafy.domain.game.model.StageTimer;
+import java.util.List;
+import java.time.Instant;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface GameMapper {
+    Instant serverTime();
+    List<Long> expiredRooms();
+    StageTimer timer(@Param("roomId") long roomId);
     int insert(Game game);
     void addPlayers(@Param("id") long id, @Param("a") long a, @Param("b") long b);
     GameResponse current(@Param("roomId") long roomId, @Param("userId") long userId);

@@ -4,6 +4,7 @@ import com.ssafy.domain.game.dto.GameResponse;
 import com.ssafy.domain.game.mapper.GameMapper;
 import com.ssafy.domain.game.model.Game;
 import com.ssafy.domain.game.model.GameStage;
+import com.ssafy.domain.game.model.StageTimer;
 import com.ssafy.domain.room.event.RoomChanged;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
@@ -46,7 +47,7 @@ public class GameServiceImpl implements GameService {
         var game = new Game();
         game.setRoomId(roomId);
         game.setStage(GameStage.OPENING);
-        game.setEndsAt(Instant.now().plusSeconds(rooms.findSettings(roomId).openingSeconds()));
+        game.setEndsAt(games.serverTime().plusSeconds(rooms.findSettings(roomId).openingSeconds()));
         if (games.insert(game) != 1) {
             throw new ResponseStatusException(CONFLICT, "사용 가능한 주제가 없습니다.");
         }
@@ -75,23 +76,50 @@ public class GameServiceImpl implements GameService {
         if (game.gameId() != gameId || game.stage() != stage || !"PLAYING".equals(game.status())) {
             throw new ResponseStatusException(CONFLICT);
         }
-        if (game.mySkip() == agreed) return game;
-        if (agreed && game.opponentSkip()) {
-            var settings = rooms.findSettings(roomId);
-            var now = Instant.now();
-            switch (stage) {
-                case OPENING -> games.advance(gameId, GameStage.FREE_DEBATE, "PLAYING",
-                        now.plusSeconds(settings.debateSeconds()));
-                case FREE_DEBATE -> games.advance(gameId, GameStage.CLOSING, "PLAYING",
-                        now.plusSeconds(settings.closingSeconds()));
-                case CLOSING -> games.advance(gameId, stage, "JUDGING", now);
-            }
-            games.resetVotes(gameId);
+        var timer = games.timer(roomId);
+        if (timer.expired()) {
+            advance(timer, timer.endsAt());
+        } else if (game.mySkip() == agreed) {
+            return game;
+        } else if (agreed && game.opponentSkip()) {
+            advance(timer, timer.serverTime());
         } else {
             games.vote(gameId, userId, agreed);
         }
         events.publishEvent(new RoomChanged(roomId, false));
         return current(roomId, userId);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void expire(long roomId) {
+        // 후보 조회 후 동의나 퇴장이 먼저 처리됐을 수 있으므로 잠금 후 다시 확인한다.
+        if (!"PLAYING".equals(rooms.lockActiveRoomStatus(roomId))) return;
+        var timer = games.timer(roomId);
+        if (timer == null || !timer.expired()) return;
+        advance(timer, timer.endsAt());
+        events.publishEvent(new RoomChanged(roomId, false));
+    }
+
+    private void advance(StageTimer timer, Instant boundary) {
+        // 서버 중단 중 여러 단계가 끝났다면 현재 유효한 단계까지 한 번에 복구한다.
+        GameStage stage = timer.stage();
+        String status = "PLAYING";
+        do {
+            switch (stage) {
+                case OPENING -> {
+                    stage = GameStage.FREE_DEBATE;
+                    boundary = boundary.plusSeconds(timer.debateSeconds());
+                }
+                case FREE_DEBATE -> {
+                    stage = GameStage.CLOSING;
+                    boundary = boundary.plusSeconds(timer.closingSeconds());
+                }
+                case CLOSING -> status = "JUDGING";
+            }
+        } while ("PLAYING".equals(status) && !boundary.isAfter(timer.serverTime()));
+        games.advance(timer.gameId(), stage, status, boundary);
+        games.resetVotes(timer.gameId());
     }
 
     @Override

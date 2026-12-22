@@ -4,6 +4,7 @@ import com.ssafy.domain.game.controller.GameController;
 import com.ssafy.domain.game.mapper.GameMapper;
 import com.ssafy.domain.game.service.GameServiceImpl;
 import com.ssafy.domain.game.service.GameService;
+import com.ssafy.domain.game.service.GameStageScheduler;
 import com.ssafy.domain.room.controller.RoomController;
 import com.ssafy.domain.room.mapper.RoomMapper;
 import com.ssafy.domain.room.mapper.RoomMemberMapper;
@@ -46,6 +47,8 @@ abstract class RoomApiTestSupport {
 
     protected JdbcTemplate db;
     protected MockMvc mvc;
+    protected GameStageScheduler scheduler;
+    protected GameService gameService;
 
     @BeforeEach
     void setup() throws Exception {
@@ -87,7 +90,9 @@ abstract class RoomApiTestSupport {
         var game = new ProxyFactory(new GameServiceImpl(session.getMapper(GameMapper.class),
                 session.getMapper(RoomMapper.class), session.getMapper(RoomMemberMapper.class), roomService, event -> {}));
         game.addAdvice(transaction);
-        mvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService), new GameController((GameService) game.getProxy()))
+        gameService = (GameService) game.getProxy();
+        scheduler = new GameStageScheduler(session.getMapper(GameMapper.class), gameService);
+        mvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService), new GameController(gameService))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .addFilters(new SecurityContextHolderFilter(contexts))
                 .build();
