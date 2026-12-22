@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
+import AiSummary from '../components/AiSummary.vue'
 import ClaimArt from '../components/ClaimArt.vue'
 import ReadyRoom from '../components/ReadyRoom.vue'
 import { useAuthStore } from '../stores/auth.js'
@@ -9,7 +10,7 @@ import { useBattleStore } from '../stores/battle.js'
 import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
 
-const props = defineProps({ id: { type: String, required: true } })
+const props = defineProps({ id: { type: String, default: null } }) // 연습(/practice)이면 null
 
 const router = useRouter()
 const battle = useBattleStore()
@@ -17,23 +18,27 @@ const lobby = useLobbyStore()
 const { currentUser } = storeToRefs(useAuthStore())
 const {
   currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, formattedTimer,
-  phaseGuideText, phaseInputPlaceholder, submitButtonLabel, isInputLocked, hasSubmittedOpening,
-  openingArguments, closingArguments, aiMidSummary, chatInput, chatMessages, opponentName, stage,
+  phaseGuideText, phaseInputPlaceholder, submitButtonLabel, isInputLocked,
+  openingArguments, closingArguments, aiMidSummary, summaryStatus, chatInput, chatMessages, opponentName, stage,
+  isPractice, mySide, inputMaxLength,
 } = storeToRefs(battle)
-const { setPhase, sendChatMessage, finishBattleAndJudge } = battle
+const { setPhase, sendChatMessage, finishBattleAndJudge, requestSummary, startPractice } = battle
 const { getCategoryLabel } = lobby
 
-useRoomEvents(`/topic/rooms/${props.id}`, async () => {
-  try {
-    await lobby.refresh()
-    if (!lobby.active || lobby.active.id !== props.id) router.replace({ name: 'lobby' })
-  } catch {
-    // 일시적인 조회 실패는 다음 주기에 재시도한다.
-  }
-}, 2500)
+if (props.id) {
+  useRoomEvents(`/topic/rooms/${props.id}`, async () => {
+    try {
+      await lobby.refresh()
+      if (!lobby.active || lobby.active.id !== props.id) router.replace({ name: 'lobby' })
+    } catch {
+      // 일시적인 조회 실패는 다음 주기에 재시도한다.
+    }
+  }, 2500)
+}
 
 onBeforeRouteUpdate(to => to.params.id === props.id)
 onBeforeRouteLeave(async () => {
+  if (!props.id) return true // 연습은 나갈 방이 없습니다
   if (lobby.busy) {
     await new Promise(resolve => watch(() => lobby.busy, resolve, { once: true }))
   }
@@ -41,7 +46,8 @@ onBeforeRouteLeave(async () => {
   return lobby.leave()
 })
 onBeforeUnmount(() => {
-  battle.stop()
+  if (props.id) battle.stop()
+  else battle.endPractice()
 })
 
 // 새 메시지가 오면 채팅창을 맨 아래로 내립니다.
@@ -85,6 +91,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 <span class="text-[11px] font-bold text-beige-600">전체</span>
                 <span class="font-mono text-base font-black tabular-nums text-beige-900">{{ formattedTimer }}</span>
             </div>
+            <button v-if="isPractice" @click="startPractice" class="btn btn-md btn-outline">다른 주제</button>
             <button @click="finishBattleAndJudge" class="btn btn-md btn-dark">종료 & 판정</button>
         </div>
     </section>
@@ -138,8 +145,8 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
         <!-- 나 (A측) -->
         <aside class="order-1 flex flex-col gap-3 rounded-2xl border border-tide-200 bg-tide-50 p-3 shadow-card sm:p-4 lg:col-span-3">
             <div class="flex items-center justify-between gap-1">
-                <span class="badge bg-tide-600 text-white">A · 나</span>
-                <span class="truncate text-xs font-bold text-tide-700">{{ currentUser.nickname }}</span>
+                <span class="badge bg-tide-600 text-white">{{ isPractice ? 'A측' : 'A · 나' }}</span>
+                <span v-if="!isPractice" class="truncate text-xs font-bold text-tide-700">{{ currentUser.nickname }}</span>
             </div>
 
             <div class="aspect-square w-full overflow-hidden rounded-xl border border-tide-200 bg-white">
@@ -155,12 +162,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 </p>
             </div>
 
-            <div v-if="currentPhase >= 3 && aiMidSummary" class="space-y-1 border-t border-tide-200 pt-3">
-                <p class="text-[10px] font-black tracking-wide text-olive-700">🤖 AI 요약</p>
-                <p class="rounded-lg border border-olive-100 bg-olive-50 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    {{ aiMidSummary.sideASummary }}
-                </p>
-            </div>
+            <AiSummary v-if="currentPhase >= 3 && summaryStatus !== 'idle'" :status="summaryStatus" :text="aiMidSummary?.sideASummary" class="border-t border-tide-200 pt-3" @retry="requestSummary" />
 
             <div v-if="currentPhase === 3 && closingArguments.sideA" class="space-y-1 border-t border-tide-200 pt-3">
                 <p class="text-[10px] font-black tracking-wide text-forest-700">🏁 최후 변론</p>
@@ -171,7 +173,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 
             <div v-else-if="currentPhase === 1" class="border-t border-tide-200 pt-2.5">
                 <p class="text-[11px] font-bold text-tide-700/80">
-                    {{ hasSubmittedOpening ? '✓ 등록 완료' : '근거는 1회만 작성할 수 있어요' }}
+                    {{ openingArguments.sideA ? '✓ 등록 완료' : '근거는 1회만 작성할 수 있어요' }}
                 </p>
             </div>
         </aside>
@@ -188,19 +190,19 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 <div
                     v-for="msg in chatMessages"
                     :key="msg.id"
-                    :class="msg.sender === 'me' ? 'flex-row' : 'flex-row-reverse'"
+                    :class="msg.side === 'A' ? 'flex-row' : 'flex-row-reverse'"
                     class="flex animate-fade-up items-end gap-2">
                     <span
-                        :class="msg.sender === 'me' ? 'bg-tide-600 text-white' : 'bg-clay-100 text-clay-700'"
+                        :class="msg.side === 'A' ? 'bg-tide-600 text-white' : 'bg-clay-100 text-clay-700'"
                         class="mb-5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black">
-                        {{ msg.sender === 'me' ? 'A' : 'B' }}
+                        {{ msg.side }}
                     </span>
-                    <div :class="msg.sender === 'me' ? 'items-start' : 'items-end'" class="flex max-w-[78%] flex-col gap-1">
+                    <div :class="msg.side === 'A' ? 'items-start' : 'items-end'" class="flex max-w-[78%] flex-col gap-1">
                         <span class="px-1 text-[11px] font-bold text-beige-600">
-                            {{ msg.sender === 'me' ? currentUser.nickname : opponentName }}
+                            {{ isPractice ? `${msg.side}측` : msg.side === mySide ? currentUser.nickname : opponentName }}
                         </span>
                         <div
-                            :class="msg.sender === 'me'
+                            :class="msg.side === 'A'
                                 ? 'rounded-2xl rounded-bl-xs bg-tide-600 text-white'
                                 : 'rounded-2xl rounded-br-xs border border-clay-200 bg-clay-50 text-beige-900'"
                             class="px-4 py-2.5 text-sm leading-relaxed shadow-xs">
@@ -211,6 +213,17 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 </div>
             </section>
 
+            <div v-if="isPractice" class="flex items-center justify-center gap-2 text-xs font-bold text-beige-600">
+                <span>글을 쓸 쪽</span>
+                <button
+                    v-for="side in ['A', 'B']"
+                    :key="side"
+                    @click="mySide = side"
+                    :aria-pressed="mySide === side"
+                    :class="mySide !== side ? 'btn-outline' : side === 'A' ? 'bg-tide-600 text-white' : 'bg-clay-600 text-white'"
+                    class="btn btn-sm">{{ side }}측</button>
+            </div>
+
             <form
                 @submit.prevent="sendChatMessage"
                 :class="isInputLocked ? 'opacity-70' : 'focus-within:border-olive-600 focus-within:ring-4 focus-within:ring-olive-600/10'"
@@ -219,6 +232,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                     v-model="chatInput"
                     type="text"
                     :disabled="isInputLocked"
+                    :maxlength="inputMaxLength"
                     :placeholder="phaseInputPlaceholder"
                     class="min-w-0 flex-1 bg-transparent py-2 text-sm text-beige-900 placeholder:text-beige-500 focus:outline-none disabled:cursor-not-allowed">
                 <button
@@ -233,7 +247,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
         <!-- 상대 (B측) -->
         <aside class="order-2 flex flex-col gap-3 rounded-2xl border border-clay-200 bg-clay-50 p-3 shadow-card sm:p-4 lg:order-3 lg:col-span-3">
             <div class="flex items-center justify-between gap-1">
-                <span class="badge bg-clay-600 text-white">B · 상대</span>
+                <span class="badge bg-clay-600 text-white">{{ isPractice ? 'B측' : 'B · 상대' }}</span>
                 <span class="truncate text-xs font-bold text-clay-700">{{ opponentName }}</span>
             </div>
 
@@ -250,10 +264,12 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                 </p>
             </div>
 
-            <div v-if="currentPhase >= 3 && aiMidSummary" class="space-y-1 border-t border-clay-200 pt-3">
-                <p class="text-[10px] font-black tracking-wide text-olive-700">🤖 AI 요약</p>
-                <p class="rounded-lg border border-olive-100 bg-olive-50 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    {{ aiMidSummary.sideBSummary }}
+            <AiSummary v-if="currentPhase >= 3 && summaryStatus !== 'idle'" :status="summaryStatus" :text="aiMidSummary?.sideBSummary" class="border-t border-clay-200 pt-3" @retry="requestSummary" />
+
+            <div v-if="currentPhase === 3 && closingArguments.sideB" class="space-y-1 border-t border-clay-200 pt-3">
+                <p class="text-[10px] font-black tracking-wide text-forest-700">🏁 최후 변론</p>
+                <p class="rounded-lg border border-clay-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
+                    "{{ closingArguments.sideB }}"
                 </p>
             </div>
             <div v-else-if="currentPhase === 1" class="border-t border-clay-200 pt-2.5">
