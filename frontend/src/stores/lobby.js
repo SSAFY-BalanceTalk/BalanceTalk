@@ -120,6 +120,23 @@ export const useLobbyStore = defineStore('lobby', () => {
   const getCategoryLabel = (catId) => categories.value.find((c) => c.id === catId)?.label ?? catId
   const getTopicsByCategory = (catId) => topics.value[catId] || []
   const findRoom = id => rooms.value.find(r => r.id === String(id)) ?? (inviteTarget.value?.id === String(id) ? inviteTarget.value : null)
+  // 판정이 끝나면 방은 바로 대기 상태로 돌아옵니다. 화면에 떠 있던 경기의 결과는 '계속하기'를 누를 때까지 남겨 둡니다.
+  async function finishedGame(shown) {
+    if (!['PLAYING', 'JUDGING'].includes(shown.status)) return shown
+    try {
+      const game = await api.currentGame(active.value.id)
+      if (game.gameId !== shown.gameId) return null
+      return { ...game, review: await gameReview(game.gameId) }
+    } catch (error) {
+      if (error.response?.status === 404) return null // 상대가 나가 무효가 된 경기
+      throw error
+    }
+  }
+  // 결과를 확인하고 대기방에 남습니다.
+  const closeResult = () => {
+    if (current.value) current.value = { ...current.value, game: null }
+  }
+
   let loading = false
   async function refresh(list = false, force = false) {
     if (!auth.isLoggedIn || (!force && (loading || busy.value))) return
@@ -133,6 +150,9 @@ export const useLobbyStore = defineStore('lobby', () => {
         if (mine.game.stage === 'CLOSING' || mine.game.status !== 'PLAYING') {
           mine.game.review = await gameReview(mine.game.gameId)
         }
+        if (version !== revision) return
+      } else if (mine?.room && String(mine.room.roomId) === active.value?.id && active.value.game) {
+        mine.game = await finishedGame(current.value.game)
         if (version !== revision) return
       }
       current.value = mine || null
@@ -251,7 +271,7 @@ export const useLobbyStore = defineStore('lobby', () => {
   })
   const leave = () => mutate(async () => {
     try {
-      if (active.value.game) await api.leaveGame(active.value.id, active.value.game.gameId)
+      if (active.value.status === 'playing' && active.value.game) await api.leaveGame(active.value.id, active.value.game.gameId)
       else await api.leaveRoom(active.value.id)
     } catch (error) {
       if (error.response?.status !== 404) throw error
@@ -263,7 +283,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
     getCategoryLabel, getTopicsByCategory, findRoom, active, busy, editing, refresh, enter, byCode,
-    openForm, saveForm, startGame, voteSkip, submitArgument, ready, renew, leave,
+    openForm, saveForm, startGame, voteSkip, submitArgument, ready, renew, leave, closeResult,
     newRoomForm, newRoomError, formattedNewRoomTotalTime,
   }
 })

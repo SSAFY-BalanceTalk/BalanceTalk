@@ -235,10 +235,10 @@ export const useBattleStore = defineStore('battle', () => {
   const syncGame = game => {
     if (!game) {
       if (stage.value === 'playing') {
-        reset()
         stage.value = 'waiting'
         ui.showToast('상대방이 나가서 경기가 무효 처리됐어요.')
       }
+      reset()
       return
     }
     if (stage.value !== 'playing') reset()
@@ -247,7 +247,9 @@ export const useBattleStore = defineStore('battle', () => {
     }
     openingArguments.value = { sideA: game.openingA, sideB: game.openingB }
     closingArguments.value = { sideA: game.closingA, sideB: game.closingB }
-    stage.value = 'playing'
+    // 경기가 끝나면 바로 대기방으로 돌아가고, 결과 창은 그 위에 띄웁니다.
+    const finished = ['FINISHED', 'JUDGMENT_FAILED'].includes(game.status)
+    stage.value = finished ? 'waiting' : 'playing'
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
     const { summary, result } = game.review ?? {}
@@ -268,6 +270,7 @@ export const useBattleStore = defineStore('battle', () => {
       }
     }
     currentPhase.value = game.status !== 'PLAYING' ? 4 : ['OPENING', 'FREE_DEBATE', 'CLOSING'].indexOf(game.stage) + 1
+    if (finished) return stop()
     // 서버 시각과 종료 시각의 차이로 표시만 갱신한다. 연습용 자동 전환은 실행하지 않는다.
     const end = Date.now() + Date.parse(game.endsAt) - Date.parse(game.serverTime)
     const update = () => {

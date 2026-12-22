@@ -36,6 +36,7 @@ class GameReviewIntegrationTest {
     @Autowired GameQueryService query;
     @Autowired GameReviewController controller;
     @Autowired JudgmentService service;
+    @Autowired GameFinisher finisher;
     @Autowired SimpMessagingTemplate broker;
     @MockitoBean DebateJudge judge;
     @MockitoBean DebateSummarizer summarizer;
@@ -50,7 +51,9 @@ class GameReviewIntegrationTest {
                     seat_no INT, is_host BOOLEAN, is_ready BOOLEAN);
                 CREATE TABLE games(id BIGINT PRIMARY KEY, room_id BIGINT, status VARCHAR(20), stage VARCHAR(20),
                     topic_id BIGINT, question VARCHAR, assumptions VARCHAR, side_a_label VARCHAR, side_b_label VARCHAR, stage_ends_at TIMESTAMP);
-                CREATE TABLE topics(id BIGINT, category_id BIGINT);
+                CREATE TABLE topics(id BIGINT, category_id BIGINT, question VARCHAR, assumptions VARCHAR,
+                    side_a_label VARCHAR, side_b_label VARCHAR, side_a_image_url VARCHAR, side_b_image_url VARCHAR,
+                    status VARCHAR, created_at TIMESTAMP, updated_at TIMESTAMP);
                 CREATE TABLE categories(id BIGINT, name VARCHAR);
                 CREATE TABLE game_players(game_id BIGINT, user_id BIGINT, side CHAR);
                 CREATE TABLE arguments(game_id BIGINT, user_id BIGINT, stage VARCHAR, content VARCHAR);
@@ -68,7 +71,7 @@ class GameReviewIntegrationTest {
 
     @BeforeEach
     void setup() {
-        scheduler = new GameReviewScheduler(games, service, broker, records, event -> {});
+        scheduler = new GameReviewScheduler(games, service, broker, records, finisher);
         db.execute("""
                 DELETE FROM room_members;
                 DELETE FROM rooms;
@@ -86,7 +89,7 @@ class GameReviewIntegrationTest {
                 DELETE FROM topics;
                 DELETE FROM games;
                 INSERT INTO games VALUES(1,10,'PLAYING','CLOSING',3,'Question',NULL,'Left','Right',CURRENT_TIMESTAMP);
-                INSERT INTO topics VALUES(3,4);
+                INSERT INTO topics(id,category_id,status) VALUES(3,4,'ACTIVE');
                 INSERT INTO categories VALUES(4,'Cat');
                 INSERT INTO game_players VALUES(1,21,'B'),(1,22,'A');
                 INSERT INTO arguments VALUES(1,22,'OPENING','open A'),(1,21,'CLOSING','close B');
@@ -103,6 +106,13 @@ class GameReviewIntegrationTest {
     private Verdict verdict() {
         return new Verdict("A", 80, 70, new JudgmentResult(JudgmentResult.Status.SUCCESS,
                 null, null, null, null, "reason"));
+    }
+
+    private void assertBackInWaitingRoom() {
+        assertEquals("WAITING", db.queryForObject("SELECT status FROM rooms WHERE id=10", String.class));
+        assertEquals(2, db.queryForObject(
+                "SELECT COUNT(*) FROM room_members WHERE room_id=10 AND NOT is_ready", Integer.class));
+        assertTrue(db.queryForObject("SELECT is_host FROM room_members WHERE id=102", Boolean.class));
     }
 
     @Test
@@ -124,6 +134,7 @@ class GameReviewIntegrationTest {
         scheduler.process(task);
         scheduler.process(task);
         assertEquals("FINISHED", games.status(1));
+        assertBackInWaitingRoom();
         var review = controller.review(1, 21L);
         assertEquals("A", review.result().winnerSide());
         assertEquals(review, controller.review(1, 22L));
@@ -140,6 +151,7 @@ class GameReviewIntegrationTest {
         scheduler.recover();
         assertEquals("JUDGMENT_FAILED", games.status(1));
         assertEquals("FAILED", records.getJudgmentByGameId(1).getStatus().name());
+        assertBackInWaitingRoom();
         assertTrue(games.pending().isEmpty());
         verifyNoInteractions(judge);
     }
@@ -151,6 +163,7 @@ class GameReviewIntegrationTest {
         scheduler.process(games.pending().getFirst());
         verify(judge, times(2)).judge(any());
         assertEquals("JUDGMENT_FAILED", games.status(1));
+        assertBackInWaitingRoom();
         assertNull(controller.review(1, 21L).result());
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM collected_cards", Integer.class));
     }
@@ -167,6 +180,18 @@ class GameReviewIntegrationTest {
         rooms.leaveIfDisconnected(21, 10, 101);
         assertEquals("CLOSED", db.queryForObject("SELECT status FROM rooms WHERE id=10", String.class));
         assertEquals("FINISHED", games.status(1));
+    }
+
+    @Test
+    void leaveRequestedDuringJudgingStillWorksAfterResult() {
+        db.execute("UPDATE games SET status='JUDGING'");
+        when(judge.judge(any())).thenReturn(verdict());
+        scheduler.process(games.pending().getFirst());
+        rooms.leaveGame(22, 10, 1);
+        assertEquals("FINISHED", games.status(1));
+        assertEquals("WAITING", db.queryForObject("SELECT status FROM rooms WHERE id=10", String.class));
+        assertTrue(db.queryForObject("SELECT is_host FROM room_members WHERE id=101", Boolean.class));
+        assertThrows(ResponseStatusException.class, () -> rooms.leaveGame(21, 10, 99));
     }
 
     @Test

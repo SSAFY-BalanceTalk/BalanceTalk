@@ -4,9 +4,11 @@ import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import ClaimArt from './ClaimArt.vue'
 import { useBattleStore } from '../stores/battle.js'
+import { useLobbyStore } from '../stores/lobby.js'
 
 const router = useRouter()
 const battle = useBattleStore()
+const lobby = useLobbyStore()
 const {
   battleTopic, topicImages, currentRoom, isPractice, isJudgeModalOpen, judgeStatus, judgeResult, judgeErrorMessage,
 } = storeToRefs(battle)
@@ -14,6 +16,12 @@ const {
 const goLobby = () => {
   if (isPractice.value) battle.closeJudgeModal()
   router.push({ name: 'lobby' })
+}
+
+// 방은 이미 대기 상태라서 결과 창만 닫으면 대기방에서 다시 준비할 수 있습니다.
+const continueInRoom = () => {
+  battle.closeJudgeModal()
+  lobby.closeResult()
 }
 
 // 기다리는 동안 몇 초가 지났는지와 안내 문구를 보여 줍니다. 실제 AI 진행 상황은 알 수 없습니다.
@@ -149,7 +157,11 @@ const keyMoment = computed(() => {
 
                 <div class="flex gap-2">
                     <button v-if="isPractice" @click="battle.requestJudgment()" class="btn btn-lg btn-outline flex-1 rounded-xl">다시 판정</button>
-                    <button @click="goLobby" class="btn btn-lg btn-primary flex-1 rounded-xl">로비로 돌아가기</button>
+                    <button v-if="isPractice" @click="goLobby" class="btn btn-lg btn-primary flex-1 rounded-xl">로비로 돌아가기</button>
+                    <template v-else>
+                        <button :disabled="lobby.busy" @click="goLobby" class="btn btn-lg btn-outline flex-1 rounded-xl">나가기</button>
+                        <button :disabled="lobby.busy" @click="continueInRoom" class="btn btn-lg btn-primary flex-[2] rounded-xl">계속하기</button>
+                    </template>
                 </div>
             </div>
         </div>
@@ -160,7 +172,8 @@ const keyMoment = computed(() => {
             <h3 class="mt-3 text-lg font-black text-beige-900">판정하지 못했어요</h3>
             <p class="mt-1 text-sm text-beige-600">{{ judgeErrorMessage }}</p>
             <div class="mt-6 flex gap-2">
-                <button @click="goLobby" class="btn btn-lg btn-outline flex-1 rounded-xl">로비로</button>
+                <button @click="goLobby" class="btn btn-lg btn-outline flex-1 rounded-xl">{{ isPractice ? '로비로' : '나가기' }}</button>
+                <button v-if="!isPractice" :disabled="lobby.busy" @click="continueInRoom" class="btn btn-lg btn-primary flex-[2] rounded-xl">계속하기</button>
                 <button v-if="isPractice" @click="battle.requestJudgment()" class="btn btn-lg btn-primary flex-1 rounded-xl">다시 시도</button>
             </div>
         </div>

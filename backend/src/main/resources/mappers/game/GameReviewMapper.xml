@@ -28,6 +28,9 @@
     <select id="status" resultType="string">
         SELECT status FROM games WHERE id = #{id}
     </select>
+    <select id="roomId" resultType="long">
+        SELECT room_id FROM games WHERE id = #{id}
+    </select>
     <update id="finish">
         UPDATE games SET status = 'FINISHED' WHERE id = #{id} AND status = 'JUDGING'
     </update>

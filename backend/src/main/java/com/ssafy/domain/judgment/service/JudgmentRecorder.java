@@ -1,7 +1,7 @@
 package com.ssafy.domain.judgment.service;
 
 import com.ssafy.domain.card.dto.CardCreateCommand;
-import com.ssafy.domain.game.mapper.GameReviewMapper;
+import com.ssafy.domain.game.service.GameFinisher;
 import com.ssafy.domain.card.service.CardService;
 import com.ssafy.domain.judgment.mapper.JudgmentMapper;
 import com.ssafy.domain.judgment.model.Judgment;
@@ -19,7 +19,7 @@ public class JudgmentRecorder {
 
     private final JudgmentMapper judgmentMapper;
     private final CardService cardService;
-    private final GameReviewMapper games;
+    private final GameFinisher games;
 
     /** 처음이면 새로 만들고, 실패했던 판정이면 다시 시작한다. 이미 진행 중이거나 끝났으면 예외가 난다. */
     public void start(long gameId) {
@@ -37,7 +37,7 @@ public class JudgmentRecorder {
     @Transactional
     public void complete(Judgment judgment, CardCreateCommand winnerCard) {
         // 판정 도중 퇴장으로 무효가 된 경기는 결과와 카드 모두 저장하지 않는다.
-        if (games.finish(judgment.getGameId()) != 1) {
+        if (!games.finish(judgment.getGameId())) {
             throw new IllegalStateException("판정 대기 중인 경기가 아닙니다.");
         }
         if (judgmentMapper.completeJudgment(judgment) != 1) {

@@ -5,8 +5,6 @@ import com.ssafy.domain.game.mapper.GameReviewMapper.Task;
 import com.ssafy.domain.game.model.GameStage;
 import com.ssafy.domain.judgment.service.JudgmentService;
 import com.ssafy.domain.judgment.mapper.JudgmentMapper;
-import com.ssafy.domain.room.event.RoomChanged;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +30,7 @@ public class GameReviewScheduler {
     private final JudgmentService judgments;
     private final SimpMessagingTemplate broker;
     private final JudgmentMapper records;
-    private final ApplicationEventPublisher events;
+    private final GameFinisher finisher;
     private final ExecutorService workers = Executors.newFixedThreadPool(4);
     private final Set<Long> running = ConcurrentHashMap.newKeySet();
     private final Set<Long> summaryFailed = ConcurrentHashMap.newKeySet();
@@ -62,9 +60,8 @@ public class GameReviewScheduler {
     public void recover() {
         // 서버 중단 등으로 남은 판정은 승자를 만들지 않고 실패 상태로 종료한다.
         for (var task : games.interrupted(Instant.now().minusSeconds(600))) {
-            if (games.timeout(task.gameId()) == 1) {
+            if (finisher.timeout(task.gameId())) {
                 records.failJudgment(task.gameId(), "판정 처리 시간 초과");
-                events.publishEvent(new RoomChanged(task.roomId(), false));
             }
         }
     }
@@ -85,7 +82,7 @@ public class GameReviewScheduler {
                     break;
                 } catch (RuntimeException e) {
                     log.warn("AI 판정 실패 gameId={}, attempt={}", id, attempt);
-                    if (attempt == 2) games.fail(id);
+                    if (attempt == 2) finisher.fail(id);
                 }
             }
         }

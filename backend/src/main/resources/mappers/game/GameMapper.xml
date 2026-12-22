@@ -22,7 +22,9 @@
         FROM rooms r JOIN topics t ON t.category_id = r.category_id
         WHERE r.id = #{roomId} AND t.status = 'ACTIVE'
           AND (r.selected_topic_id IS NULL OR r.selected_topic_id = t.id)
-        ORDER BY RAND() LIMIT 1
+        ORDER BY t.id = COALESCE((SELECT last_game.topic_id FROM games last_game WHERE last_game.room_id = r.id
+                                  ORDER BY last_game.id DESC LIMIT 1), 0), RAND()
+        LIMIT 1
     </insert>
     <insert id="addPlayers">
         INSERT INTO game_players (game_id, user_id, side) VALUES (#{id}, #{a}, 'A'), (#{id}, #{b}, 'B')

@@ -188,6 +188,26 @@ class GameStartTest extends RoomApiTestSupport {
         assertEquals("FINISHED", db.queryForObject("SELECT status FROM games", String.class));
     }
 
+    @Test
+    void rematchStartsNewGameWithAnotherRandomTopic() throws Exception {
+        db.execute("UPDATE topics SET category_id=7 WHERE id=11");
+        long previous = gameService.start(1, 1).topicId();
+        for (int round = 1; round <= 6; round++) {
+            // 판정이 끝나 방이 대기 상태로 돌아온 상황 (GameFinisher)
+            db.execute("UPDATE games SET status='FINISHED', stage='CLOSING'");
+            db.execute("UPDATE rooms SET status='WAITING' WHERE id=1");
+            db.execute("UPDATE room_members SET is_ready=false WHERE room_id=1");
+            assertEquals("FINISHED", gameService.current(1, 6).status());
+            mvc.perform(post(URL).with(asUser(1))).andExpect(status().isConflict());
+            db.execute("UPDATE room_members SET is_ready=true WHERE room_id=1");
+            var next = gameService.start(1, 1);
+            assertEquals(round + 1, next.gameId());
+            assertEquals(GameStage.OPENING, next.stage());
+            assertNotEquals(previous, next.topicId());
+            previous = next.topicId();
+        }
+    }
+
     private void expireStage() {
         db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
         scheduler.tick();
