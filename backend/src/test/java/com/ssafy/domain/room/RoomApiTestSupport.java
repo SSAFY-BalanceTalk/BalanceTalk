@@ -84,7 +84,8 @@ abstract class RoomApiTestSupport {
         factory.setDataSource(source);
         factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath:/mappers/**/*.xml"));
         var session = new SqlSessionTemplate(factory.getObject());
-        var service = new RoomServiceImpl(session.getMapper(RoomMapper.class), session.getMapper(RoomMemberMapper.class), event -> {});
+        var service = new RoomServiceImpl(session.getMapper(RoomMapper.class), session.getMapper(RoomMemberMapper.class),
+                session.getMapper(GameMapper.class), event -> {});
         var transaction = new TransactionInterceptor();
         transaction.setTransactionManager(new DataSourceTransactionManager(source));
         transaction.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());

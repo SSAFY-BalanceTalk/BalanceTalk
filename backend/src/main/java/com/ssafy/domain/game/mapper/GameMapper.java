@@ -21,5 +21,7 @@ public interface GameMapper {
     void resetVotes(@Param("id") long id);
     void advance(@Param("id") long id, @Param("stage") com.ssafy.domain.game.model.GameStage stage,
                  @Param("status") String status, @Param("end") java.time.Instant end);
+    record ExitGame(long id, String status) {}
+    ExitGame lockLatestForPlayer(@Param("roomId") long roomId, @Param("userId") long userId);
     int cancel(@Param("roomId") long roomId, @Param("id") long id);
 }

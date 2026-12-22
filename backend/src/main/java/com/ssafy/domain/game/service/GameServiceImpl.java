@@ -133,25 +133,7 @@ public class GameServiceImpl implements GameService {
     }
 
     @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leave(long roomId, long gameId, long userId) {
-        // 대기방 퇴장과 동일한 순서로 잠그고, 이전 경기의 요청은 거절한다.
-        members.lockUser(userId);
-        if (!"PLAYING".equals(rooms.lockActiveRoomStatus(roomId))) throw new ResponseStatusException(CONFLICT);
-        var game = current(roomId, userId);
-        if (game.gameId() != gameId) throw new ResponseStatusException(CONFLICT);
-        if ("FINISHED".equals(game.status()) || "JUDGMENT_FAILED".equals(game.status())) {
-            // 한 명이 먼저 로비로 이동해도 상대방은 결과를 계속 볼 수 있다.
-            members.deleteMember(roomId, userId);
-            if (members.findMembers(roomId).isEmpty()) rooms.closeRoom(roomId);
-            else members.makeRemainingMemberHost(roomId);
-            events.publishEvent(new RoomChanged(roomId, true));
-            return;
-        }
-        if (games.cancel(roomId, gameId) != 1) {
-            throw new ResponseStatusException(CONFLICT);
-        }
-        games.setRoomStatus(roomId, "WAITING");
-        roomService.leaveRoom(userId, roomId);
+        roomService.leaveGame(userId, roomId, gameId);
     }
 }
