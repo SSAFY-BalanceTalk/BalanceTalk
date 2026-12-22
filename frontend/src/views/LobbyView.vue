@@ -26,7 +26,6 @@ const auth = useAuthStore()
 
 // 방 만들기·코드 입장·방 입장은 로그인해야 할 수 있어요.
 const openCreate = () => auth.requireLogin(() => lobby.openForm())
-const openPractice = () => auth.requireLogin(() => router.push({ name: 'practice' }))
 const openCodeJoin = () => auth.requireLogin(() => ui.openJoinModal('code'))
 const enterRoom = room => auth.requireLogin(async () => {
   if (await lobby.enter(room)) router.push({ name: 'battle', params: { id: room.id } })
@@ -67,8 +66,6 @@ useRoomEvents('/topic/lobby', refresh, 5000)
                     <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-clay-500"></span> 진행 {{ playingCount }}
                 </span>
             </div>
-
-            <button @click="openPractice" class="btn btn-md btn-soft mt-4">🤖 AI 판정 연습</button>
 
             <!-- 카테고리 -->
             <div class="no-scrollbar -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0">

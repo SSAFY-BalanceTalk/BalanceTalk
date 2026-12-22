@@ -1,5 +1,5 @@
 // DB 카테고리 이름 → 화면에서 쓰는 키와 이모지.
-// 방·카드 목업과 카드 아트(claimArt.js)가 'love' 같은 문자열 키를 쓰기 때문에 키는 그대로 둡니다.
+// 방 필터와 카드 아트(claimArt.js)가 'love' 같은 문자열 키를 쓰기 때문에 키는 그대로 둡니다.
 export const CATEGORY_META = {
   '연애': { key: 'love', emoji: '💙' },
   '일상': { key: 'daily', emoji: '📘' },

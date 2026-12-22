@@ -1,6 +1,6 @@
 # BALANCE GAME · 1대1 논리 배틀
 
-첨부한 단일 HTML을 Vue 3와 Vite로 실행하는 프런트엔드 프로젝트로 구성했습니다. 로그인, 대전방, 채팅, AI 판정, 카드도감은 원본에 있던 브라우저 내 시뮬레이션으로 동작합니다.
+Vue 3와 Vite로 만든 프런트엔드입니다. 로그인, 대전방, 채팅, AI 판정, 카드도감은 백엔드 API와 WebSocket으로 동작합니다.
 
 ## 실행
 
@@ -23,7 +23,6 @@ npm run dev
 | `src/components/` | 상단 메뉴, 로그인·방 생성·판정·카드 모달, 토스트, 카드 아트(`ClaimArt`) |
 | `src/stores/` | Pinia 스토어: `auth` 로그인, `lobby` 카테고리·주제·방, `battle` 배틀 진행, `cards` 카드도감, `ui` 모달·토스트 |
 | `src/utils/claimArt.js` | 주장 문장으로 카드 그림과 등급을 정하는 로직 |
-| `src/data/mockData.js` | 카테고리, 카테고리별 주제, 초기 대전방, 수집 카드 목업 데이터 |
 | `src/assets/main.css` | Tailwind 진입점, 공통 컴포넌트 클래스(`btn`, `field`, `badge`, `modal-*` 등), 전환 효과 |
 | `tailwind.config.js` | 색상 토큰(beige·olive·forest, A측 `tide`, B측 `clay`), 그림자, 애니메이션 |
 
