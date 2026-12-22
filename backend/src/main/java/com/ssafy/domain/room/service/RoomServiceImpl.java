@@ -122,6 +122,24 @@ public class RoomServiceImpl implements RoomService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leaveRoom(long userId, long roomId) {
         List<RoomMemberResponse> members = lockWaitingRoomForMember(userId, roomId);
+        removeMember(userId, roomId, members);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveIfDisconnected(long userId, long roomId, long membershipId) {
+        if (memberMapper.lockUser(userId) == null
+                || !"WAITING".equals(roomMapper.lockActiveRoomStatus(roomId))) {
+            return;
+        }
+        // 퇴장 후 같은 방에 다시 입장했다면 이전 세션의 예약 작업을 무시한다.
+        if (!Long.valueOf(membershipId).equals(memberMapper.findMembershipId(roomId, userId))) {
+            return;
+        }
+        removeMember(userId, roomId, memberMapper.findMembers(roomId));
+    }
+
+    private void removeMember(long userId, long roomId, List<RoomMemberResponse> members) {
         memberMapper.deleteMember(roomId, userId);
         if (members.size() == 1) {
             roomMapper.closeRoom(roomId);

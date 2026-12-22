@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private static final Pattern ROOM = Pattern.compile("/topic/rooms/([1-9][0-9]{0,18})");
     private final JwtTokenProvider tokens;
+    private final RoomConnections connections;
     private final RoomMemberMapper members;
 
     @Override
@@ -51,8 +52,15 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         }
         if ("/topic/lobby".equals(destination)) return;
         var match = ROOM.matcher(destination);
-        if (match.matches() && members.isMember(Long.parseLong(match.group(1)),
-                Long.parseLong(headers.getUser().getName()))) return;
+        if (match.matches()) {
+            long roomId = Long.parseLong(match.group(1));
+            long userId = Long.parseLong(headers.getUser().getName());
+            Long membershipId = members.findMembershipId(roomId, userId);
+            if (membershipId != null) {
+                connections.register(headers.getSessionId(), userId, roomId, membershipId);
+                return;
+            }
+        }
         throw new AccessDeniedException("구독 권한이 없습니다.");
     }
 }

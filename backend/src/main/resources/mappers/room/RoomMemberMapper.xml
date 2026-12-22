@@ -38,8 +38,8 @@
         SELECT nickname FROM users WHERE id = #{userId}
     </select>
 
-    <select id="isMember" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM room_members WHERE room_id = #{roomId} AND user_id = #{userId})
+    <select id="findMembershipId" resultType="long">
+        SELECT id FROM room_members WHERE room_id = #{roomId} AND user_id = #{userId}
     </select>
 
     <select id="isInAnyRoom" resultType="boolean">
