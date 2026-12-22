@@ -5,6 +5,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import AiSummary from '../components/AiSummary.vue'
 import ClaimArt from '../components/ClaimArt.vue'
 import ReadyRoom from '../components/ReadyRoom.vue'
+import TopicReveal from '../components/TopicReveal.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useBattleStore } from '../stores/battle.js'
 import { useGameChat } from '../api/gameChat.js'
@@ -87,9 +88,14 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 <main v-if="currentRoom" class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-5 sm:py-6">
 
     <!-- 준비 화면: 시작 전까지 주제는 가려져 있어요 -->
-    <ReadyRoom v-if="stage !== 'playing'" />
+    <ReadyRoom v-if="stage === 'waiting'" />
 
-    <template v-else>
+    <!-- 게임 시작: A·B 카드가 부딪히며 주제를 공개해요 -->
+    <Transition name="reveal">
+        <TopicReveal v-if="stage === 'reveal'" />
+    </Transition>
+
+    <template v-if="stage === 'playing'">
 
     <section v-if="!isPractice" class="surface p-4 text-center">
         <h2 class="text-lg font-black">{{ battleTopic.question }}</h2>

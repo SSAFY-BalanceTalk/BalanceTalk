@@ -23,6 +23,9 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class GameServiceImpl implements GameService {
+    /** 주제 공개 연출 시간. 변론 시간이 줄지 않도록 1단계 종료를 늦춘다. 프론트 battle.js의 REVEAL_MS와 같아야 한다. */
+    private static final int REVEAL_SECONDS = 4;
+
     private final GameMapper games;
     private final RoomMapper rooms;
     private final RoomMemberMapper members;
@@ -47,7 +50,8 @@ public class GameServiceImpl implements GameService {
         var game = new Game();
         game.setRoomId(roomId);
         game.setStage(GameStage.OPENING);
-        game.setEndsAt(games.serverTime().plusSeconds(rooms.findSettings(roomId).openingSeconds()));
+        game.setEndsAt(games.serverTime()
+                .plusSeconds(REVEAL_SECONDS + rooms.findSettings(roomId).openingSeconds()));
         if (games.insert(game) != 1) {
             throw new ResponseStatusException(CONFLICT, "사용 가능한 주제가 없습니다.");
         }

@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
-import ClaimArt from './ClaimArt.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useBattleStore } from '../stores/battle.js'
 import { useLobbyStore } from '../stores/lobby.js'
@@ -15,12 +14,11 @@ const lobby = useLobbyStore()
 const { getCategoryLabel } = lobby
 const ui = useUiStore()
 const {
-  currentRoom, battleTopic, topicImages, phaseDurations, stage,
+  currentRoom, phaseDurations,
   opponentJoined, opponentReady, meReady, isHost, opponentName,
 } = storeToRefs(battle)
 
 const canStart = computed(() => isHost.value && meReady.value && opponentReady.value)
-const revealed = computed(() => stage.value !== 'waiting')
 
 // 초대 코드·링크 복사
 const inviteLink = computed(() => `${location.origin}/invite/${currentRoom.value.inviteCode}`)
@@ -47,7 +45,6 @@ const steps = computed(() => [
 ])
 
 const guideText = computed(() => {
-  if (stage.value === 'reveal') return '주제가 공개됐어요. 곧 1단계가 시작됩니다!'
   if (!opponentJoined.value) return '상대가 입장하면 두 사람의 준비 상태를 확인할 수 있어요.'
   if (!meReady.value) return '준비가 되면 준비 완료를 눌러 주세요.'
   if (!opponentReady.value) return '상대가 준비하는 중이에요.'
@@ -79,7 +76,7 @@ const guideText = computed(() => {
         <button v-if="!currentRoom.inviteCode" class="btn btn-sm btn-outline" @click="renewCode">초대 코드 발급</button>
     </div>
     <!-- 초대 코드 -->
-    <div v-if="isHost && stage === 'waiting' && currentRoom.inviteCode" class="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-beige-200 bg-white/70 px-4 py-3 shadow-card">
+    <div v-if="isHost && currentRoom.inviteCode" class="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-beige-200 bg-white/70 px-4 py-3 shadow-card">
         <span class="text-xs font-bold text-beige-600">{{ currentRoom.isPrivate ? '🔒 비공개 방 · ' : '' }}초대 코드</span>
         <span class="rounded-lg bg-beige-100 px-3 py-1 font-mono text-lg font-black tracking-[0.25em] text-beige-900">{{ currentRoom.inviteCode }}</span>
         <button @click="copy('code')" class="btn btn-sm btn-outline">{{ copied === 'code' ? '✓ 복사됨' : '코드 복사' }}</button>
@@ -104,20 +101,9 @@ const guideText = computed(() => {
                 </div>
             </div>
 
-            <div class="flip-card aspect-[4/5] w-full" :class="{ 'is-flipped': revealed }">
-                <div class="flip-card-inner">
-                    <div class="flip-card-face flex flex-col items-center justify-center gap-2 rounded-2xl border border-tide-200 bg-[repeating-linear-gradient(135deg,#EFF4F7_0_10px,#DDE8EF_10px_20px)] shadow-card">
-                        <span class="text-5xl font-black text-tide-500/60">?</span>
-                        <span class="text-[11px] font-bold text-tide-700/70">A측 주장</span>
-                    </div>
-                    <div class="flip-card-face flip-card-back flex flex-col overflow-hidden rounded-2xl border border-tide-200 bg-tide-50 shadow-card">
-                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" :image-url="topicImages.A" /></div>
-                        <div class="p-3">
-                            <span class="badge bg-tide-600 text-white">A · 나</span>
-                            <p class="mt-1.5 text-sm font-extrabold leading-snug text-beige-900">{{ battleTopic.sideA }}</p>
-                        </div>
-                    </div>
-                </div>
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-tide-200 bg-[repeating-linear-gradient(135deg,#EFF4F7_0_10px,#DDE8EF_10px_20px)] shadow-card">
+                <span class="text-5xl font-black text-tide-500/60">?</span>
+                <span class="text-[11px] font-bold text-tide-700/70">A측 주장</span>
             </div>
         </div>
 
@@ -142,28 +128,17 @@ const guideText = computed(() => {
                 </div>
             </div>
 
-            <div class="flip-card flip-delay aspect-[4/5] w-full" :class="{ 'is-flipped': revealed }">
-                <div class="flip-card-inner">
-                    <div class="flip-card-face flex flex-col items-center justify-center gap-2 rounded-2xl border border-clay-200 bg-[repeating-linear-gradient(135deg,#F9F0EC_0_10px,#F2DFD6_10px_20px)] shadow-card">
-                        <span class="text-5xl font-black text-clay-500/60">?</span>
-                        <span class="text-[11px] font-bold text-clay-700/70">B측 주장</span>
-                    </div>
-                    <div class="flip-card-face flip-card-back flex flex-col overflow-hidden rounded-2xl border border-clay-200 bg-clay-50 shadow-card">
-                        <div class="min-h-0 flex-1"><ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" :image-url="topicImages.B" /></div>
-                        <div class="p-3">
-                            <span class="badge bg-clay-600 text-white">B · 상대</span>
-                            <p class="mt-1.5 text-sm font-extrabold leading-snug text-beige-900">{{ battleTopic.sideB }}</p>
-                        </div>
-                    </div>
-                </div>
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-clay-200 bg-[repeating-linear-gradient(135deg,#F9F0EC_0_10px,#F2DFD6_10px_20px)] shadow-card">
+                <span class="text-5xl font-black text-clay-500/60">?</span>
+                <span class="text-[11px] font-bold text-clay-700/70">B측 주장</span>
             </div>
         </div>
     </div>
 
     <!-- 안내 + 버튼 -->
     <div class="flex flex-col items-center gap-3">
-        <p class="text-sm font-semibold" :class="stage === 'reveal' ? 'animate-pulse text-olive-700' : 'text-beige-600'">{{ guideText }}</p>
-        <div v-if="stage === 'waiting'" class="flex w-full max-w-sm gap-2">
+        <p class="text-sm font-semibold text-beige-600">{{ guideText }}</p>
+        <div class="flex w-full max-w-sm gap-2">
             <button @click="router.push({ name: 'lobby' })" class="btn btn-lg btn-outline flex-1 rounded-xl">나가기</button>
             <button :disabled="lobby.busy" @click="battle.toggleReady()" :class="meReady ? 'btn-soft' : 'btn-primary'" class="btn btn-lg flex-[2] rounded-xl">
                 {{ meReady ? '준비 취소' : '준비 완료' }}

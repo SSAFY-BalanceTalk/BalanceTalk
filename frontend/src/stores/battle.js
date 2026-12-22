@@ -9,6 +9,9 @@ import { useUiStore } from './ui.js'
 // 연습은 혼자 A·B를 모두 쓰므로 시간을 넉넉하게 줍니다.
 const PRACTICE_PHASES = { step1: 180, step2: 300, step3: 180 }
 
+// 주제 공개 연출 시간. 서버가 1단계 종료 시각을 이만큼 늦춰 주므로 GameServiceImpl의 REVEAL_SECONDS와 같아야 합니다.
+const REVEAL_MS = 4000
+
 const emptySides = () => ({ sideA: '', sideB: '' })
 
 export const useBattleStore = defineStore('battle', () => {
@@ -35,6 +38,8 @@ export const useBattleStore = defineStore('battle', () => {
   const phaseTimeLeft = ref(20)
   const timeLeft = ref(170)
   let timer = null
+  let revealTimer = null
+  const revealElapsed = ref(0) // 연출이 시작된 뒤 지난 시간(ms). 새로고침하면 이 지점부터 이어서 보여 줍니다.
 
   // 준비 화면 상태: waiting(대기) → reveal(주제 공개 연출) → playing(배틀)
   const stage = ref('waiting')
@@ -170,7 +175,9 @@ export const useBattleStore = defineStore('battle', () => {
 
   const stop = () => {
     clearInterval(timer)
+    clearTimeout(revealTimer)
     timer = null
+    revealTimer = null
   }
 
   const tick = () => {
@@ -234,14 +241,14 @@ export const useBattleStore = defineStore('battle', () => {
 
   const syncGame = game => {
     if (!game) {
-      if (stage.value === 'playing') {
+      if (stage.value !== 'waiting') {
         stage.value = 'waiting'
         ui.showToast('상대방이 나가서 경기가 무효 처리됐어요.')
       }
       reset()
       return
     }
-    if (stage.value !== 'playing') reset()
+    if (stage.value === 'waiting') reset()
     if (battleTopic.value.stage !== game.stage || game.myArgument || game.status !== 'PLAYING') {
       chatInput.value = ''
     }
@@ -249,7 +256,6 @@ export const useBattleStore = defineStore('battle', () => {
     closingArguments.value = { sideA: game.closingA, sideB: game.closingB }
     // 경기가 끝나면 바로 대기방으로 돌아가고, 결과 창은 그 위에 띄웁니다.
     const finished = ['FINISHED', 'JUDGMENT_FAILED'].includes(game.status)
-    stage.value = finished ? 'waiting' : 'playing'
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
     const { summary, result } = game.review ?? {}
@@ -270,11 +276,27 @@ export const useBattleStore = defineStore('battle', () => {
       }
     }
     currentPhase.value = game.status !== 'PLAYING' ? 4 : ['OPENING', 'FREE_DEBATE', 'CLOSING'].indexOf(game.stage) + 1
-    if (finished) return stop()
+    if (finished) {
+      stage.value = 'waiting'
+      return stop()
+    }
     // 서버 시각과 종료 시각의 차이로 표시만 갱신한다. 연습용 자동 전환은 실행하지 않는다.
     const end = Date.now() + Date.parse(game.endsAt) - Date.parse(game.serverTime)
+    // 1단계의 남은 시간이 설정값보다 길면 그 초과분이 주제 공개 연출 시간이다.
+    const isOpening = game.status === 'PLAYING' && game.stage === 'OPENING'
+    const revealEnd = isOpening ? end - phaseDurations.value.step1 * 1000 : 0
     const update = () => {
-      phaseTimeLeft.value = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      const now = Date.now()
+      const revealLeft = revealEnd - now
+      if (revealLeft > 0) {
+        revealElapsed.value = Math.max(0, REVEAL_MS - revealLeft)
+        stage.value = 'reveal'
+        clearTimeout(revealTimer)
+        revealTimer = setTimeout(update, revealLeft)
+      } else {
+        stage.value = 'playing'
+      }
+      phaseTimeLeft.value = Math.max(0, Math.ceil((end - Math.max(now, revealEnd)) / 1000))
       timeLeft.value = phaseTimeLeft.value
         + (currentPhase.value < 2 ? phaseDurations.value.step2 : 0)
         + (currentPhase.value < 3 ? phaseDurations.value.step3 : 0)
@@ -336,7 +358,7 @@ export const useBattleStore = defineStore('battle', () => {
     mySide, hasSubmittedOpening, hasSubmittedClosing, openingArguments, closingArguments,
     aiMidSummary, summaryStatus, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,
-    stage, opponentJoined, opponentReady, meReady, isHost,
+    stage, revealElapsed, opponentJoined, opponentReady, meReady, isHost,
     opponentName, formattedTimer, phaseGuideText, isInputLocked, inputMaxLength, phaseInputPlaceholder, submitButtonLabel,
     syncGame, toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, closeJudgeModal,
     requestSummary, requestJudgment, startPractice, endPractice, findStatement,

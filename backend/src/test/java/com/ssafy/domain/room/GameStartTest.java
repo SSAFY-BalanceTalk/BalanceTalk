@@ -47,6 +47,21 @@ class GameStartTest extends RoomApiTestSupport {
     }
 
     @Test
+    void topicRevealDoesNotShortenOpeningTime() {
+        var before = java.time.Instant.now();
+        var game = gameService.start(1, 1);
+        var after = java.time.Instant.now();
+        // 1단계 60초 + 주제 공개 연출 4초
+        assertFalse(game.endsAt().isBefore(before.plusSeconds(64).minusMillis(5)));
+        assertFalse(game.endsAt().isAfter(after.plusSeconds(64).plusMillis(5)));
+        // 연출이 끝나기 전에 건너뛰어도 2단계 시간은 그대로다.
+        gameService.vote(1, 1, 1, GameStage.OPENING, true);
+        var debate = gameService.vote(1, 1, 6, GameStage.OPENING, true);
+        assertEquals(GameStage.FREE_DEBATE, debate.stage());
+        assertFalse(debate.endsAt().isAfter(java.time.Instant.now().plusSeconds(180).plusMillis(5)));
+    }
+
+    @Test
     void mutualSkipRequiresFreshConsentForEveryStage() throws Exception {
         mvc.perform(post(URL).with(asUser(1))).andExpect(status().isOk());
         String path = URL + "/1/stages/{stage}/skip?agreed=true";
