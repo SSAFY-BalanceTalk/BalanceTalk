@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useUiStore } from './ui.js'
-import { API_BASE_URL, TOKEN_KEY, setUnauthorizedHandler } from '../api/http.js'
+import { API_BASE_URL, TOKEN_KEY, revokeSession, setUnauthorizedHandler } from '../api/http.js'
 import { fetchMe, updateNickname } from '../api/user.js'
 
 export const GUEST_NICKNAME = '논리도전자'
@@ -71,14 +71,15 @@ export const useAuthStore = defineStore('auth', () => {
     ui.openAuthModal('login')
   }
 
-  // JWT는 서버가 기억하지 않으므로 브라우저에서 토큰을 지우는 것이 로그아웃입니다.
+  // 브라우저의 Access Token을 지우고, 서버에는 Refresh Token 폐기를 요청합니다.
   const logout = () => {
     ui.setPendingAction(null)
     clearSession()
+    revokeSession().catch(() => console.error('서버의 로그인 정보를 지우지 못했습니다.'))
     ui.showToast('로그아웃되었습니다.')
   }
 
-  // 어떤 API든 401이 오면(토큰 만료·위조) 로그아웃하고 로그인 창을 띄웁니다.
+  // 어떤 API든 401이 오고 재발급도 거절되면 로그아웃하고 로그인 창을 띄웁니다.
   setUnauthorizedHandler(() => {
     if (!isLoggedIn.value) return
     clearSession()

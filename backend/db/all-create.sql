@@ -1,4 +1,4 @@
--- BalanceTalk 전체 테이블 생성 (테이블 12개)
+-- BalanceTalk 전체 테이블 생성 (테이블 13개)
 -- 비어 있는 DB에서 한 번 실행합니다. 그다음 all-mock-data.sql을 실행합니다.
 -- 이 파일은 기존 테이블이나 데이터를 지우지 않습니다. 같은 이름의 테이블이 이미 있으면 1050 오류가 납니다.
 --
@@ -217,4 +217,17 @@ CREATE TABLE collected_cards
     CONSTRAINT fk_cards_user FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT fk_cards_game FOREIGN KEY (game_id) REFERENCES games (id),
     CONSTRAINT fk_cards_topic FOREIGN KEY (topic_id) REFERENCES topics (id)
+) ENGINE = InnoDB;
+
+-- 13. 로그인 유지용 Refresh Token (로그인한 브라우저마다 1건, 원문 대신 해시 저장)
+CREATE TABLE refresh_tokens
+(
+    id         BIGINT   NOT NULL AUTO_INCREMENT,
+    user_id    BIGINT   NOT NULL,
+    token_hash CHAR(64) NOT NULL, -- SHA-256 16진수
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_refresh_tokens_hash (token_hash),
+    CONSTRAINT fk_refresh_tokens_user FOREIGN KEY (user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;

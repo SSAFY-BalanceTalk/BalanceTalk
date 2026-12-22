@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.auth.mapper.RefreshTokenMapper">
+    <insert id="createRefreshToken">
+        INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+        VALUES (#{userId}, #{tokenHash}, #{expiresAt})
+    </insert>
+
+    <select id="getUserIdByValidToken" resultType="long">
+        SELECT user_id
+        FROM refresh_tokens
+        WHERE token_hash = #{tokenHash} AND expires_at &gt; #{now}
+    </select>
+
+    <delete id="deleteByTokenHash">
+        DELETE FROM refresh_tokens
+        WHERE token_hash = #{tokenHash}
+    </delete>
+
+    <delete id="deleteExpiredByUserId">
+        DELETE FROM refresh_tokens
+        WHERE user_id = #{userId} AND expires_at &lt;= #{now}
+    </delete>
+</mapper>
