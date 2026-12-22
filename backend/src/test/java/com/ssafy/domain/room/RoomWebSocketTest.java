@@ -13,6 +13,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.concurrent.BlockingQueue;
@@ -51,6 +53,60 @@ class RoomWebSocketTest {
         db.execute("INSERT INTO rooms VALUES (7,'WAITING',NULL)");
         db.execute("CREATE TABLE room_members(id BIGINT AUTO_INCREMENT PRIMARY KEY, room_id BIGINT, user_id BIGINT, seat_no INT, is_host BOOLEAN, is_ready BOOLEAN)");
         db.execute("INSERT INTO room_members(room_id,user_id,seat_no,is_host,is_ready) VALUES (7,1,1,true,false),(7,2,2,false,false)");
+    }
+
+    private HttpResponse<String> history(long userId) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/games/92/messages"))
+                .header("Authorization", "Bearer " + tokens.createAccessToken(userId, "USER"))
+                .GET().build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void chatIsPrivateOrderedAndIdempotent() throws Exception {
+        db.execute("INSERT INTO rooms VALUES (92,'PLAYING',NULL)");
+        db.execute("CREATE TABLE games(id BIGINT PRIMARY KEY, room_id BIGINT, status VARCHAR(20), stage VARCHAR(20), stage_ends_at TIMESTAMP)");
+        db.execute("CREATE TABLE game_players(game_id BIGINT, user_id BIGINT, side CHAR(1), PRIMARY KEY(game_id,user_id))");
+        db.execute("INSERT INTO games VALUES(92,92,'PLAYING','OPENING','2099-01-01')");
+        db.execute("INSERT INTO game_players VALUES(92,92,'B'),(92,93,'A')");
+        db.execute(java.nio.file.Files.readString(java.nio.file.Path.of("db/chat-schema.sql")));
+        try (var host = member(92); var guest = member(93); var outsider = member(94)) {
+            for (var peer : java.util.List.of(host, guest, outsider)) {
+                peer.subscribe("/user/queue/chat");
+                peer.send("SUBSCRIBE\nid:errors\ndestination:/user/queue/chat-errors");
+            }
+            await().atMost(Duration.ofSeconds(3)).until(() -> users.findSubscriptions(s ->
+                    s.getDestination().startsWith("/user/queue/chat")).size() == 6);
+            String frame = "SEND\ndestination:/app/games/92/chat\ncontent-type:application/json\n\n"
+                    + "{\"clientMessageId\":\"00000000-0000-4000-8000-000000000001\",\"content\":\"hello\"}";
+            host.send(frame);
+            assertTrue(host.next().contains("CHAT_REJECTED"));
+            db.execute("UPDATE games SET stage='FREE_DEBATE'");
+            outsider.send(frame);
+            assertTrue(outsider.next().contains("CHAT_REJECTED"));
+            assertEquals(404, history(94).statusCode());
+            for (String invalid : java.util.List.of("   ", "a".repeat(301))) {
+                host.send(frame.replace("hello", invalid));
+                assertTrue(host.next().contains("CHAT_REJECTED"));
+            }
+            host.send(frame);
+            String delivered = guest.next();
+            assertTrue(delivered.contains("hello") && delivered.contains("\"side\":\"B\""), delivered);
+            assertTrue(host.next().contains("hello"));
+            host.send(frame);
+            assertTrue(host.next().contains("hello"));
+            guest.send(frame.replace("hello", "reply"));
+            assertTrue(guest.next().contains("reply"));
+            assertTrue(host.next().contains("reply"));
+            db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+            guest.send(frame.replace("000000000001","000000000002"));
+            assertTrue(guest.next().contains("CHAT_REJECTED"));
+            var result = history(93);
+            assertEquals(200, result.statusCode());
+            assertTrue(result.body().contains("hello") && result.body().indexOf("hello") < result.body().indexOf("reply"));
+            assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM chat_messages", Integer.class));
+            assertTrue(outsider.frames.isEmpty());
+        }
     }
 
     private class Peer implements WebSocket.Listener, AutoCloseable {

@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private static final Pattern ROOM = Pattern.compile("/topic/rooms/([1-9][0-9]{0,18})");
+    private static final Pattern CHAT = Pattern.compile("/app/games/[1-9][0-9]{0,18}/chat");
     private final JwtTokenProvider tokens;
     private final RoomConnections connections;
     private final RoomMemberMapper members;
@@ -28,6 +29,12 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         switch (headers.getCommand()) {
             case CONNECT, STOMP -> authenticate(headers);
             case SUBSCRIBE -> authorize(headers);
+            case SEND -> {
+                if (headers.getUser() == null || headers.getDestination() == null
+                        || !CHAT.matcher(headers.getDestination()).matches()) {
+                    throw new AccessDeniedException("채팅 전송 권한이 없습니다.");
+                }
+            }
             case UNSUBSCRIBE, DISCONNECT -> { }
             // 방 상태 변경은 REST로만 처리한다. 클라이언트의 브로커 직접 발행은 허용하지 않는다.
             default -> throw new AccessDeniedException("지원하지 않는 요청입니다.");
@@ -50,7 +57,8 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
         if (headers.getUser() == null || destination == null) {
             throw new AccessDeniedException("인증된 구독 요청이 필요합니다.");
         }
-        if ("/topic/lobby".equals(destination)) return;
+        if ("/topic/lobby".equals(destination) || "/user/queue/chat".equals(destination)
+                || "/user/queue/chat-errors".equals(destination)) return;
         var match = ROOM.matcher(destination);
         if (match.matches()) {
             long roomId = Long.parseLong(match.group(1));
