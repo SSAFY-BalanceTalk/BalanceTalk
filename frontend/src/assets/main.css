@@ -129,30 +129,3 @@
     0%, 15% { background-position: 100% 0; }
     60%, 100% { background-position: 0 100%; }
 }
-
-/* 준비 화면: 주제 카드 뒤집기 */
-.flip-card {
-    perspective: 1000px;
-}
-.flip-card-inner {
-    position: relative;
-    height: 100%;
-    width: 100%;
-    transform-style: preserve-3d;
-    transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-.flip-card.is-flipped .flip-card-inner {
-    transform: rotateY(180deg);
-}
-.flip-card-face {
-    position: absolute;
-    inset: 0;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-}
-.flip-card-back {
-    transform: rotateY(180deg);
-}
-.flip-delay .flip-card-inner {
-    transition-delay: 0.15s;
-}

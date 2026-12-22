@@ -2,7 +2,6 @@ import { gameReview } from '../api/judgment.js'
 import * as api from '../api/room.js'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { categorySeed } from '../data/mockData.js'
 import { fetchCategories, fetchTopicsByCategory } from '../api/topic.js'
 import { CATEGORY_META } from '../utils/category.js'
 import { useAuthStore } from './auth.js'
@@ -19,6 +18,12 @@ const toCategory = (c) => {
   }
 }
 
+// 로그인 전 로비 필터에 보여 줄 카테고리. 로그인하면 백엔드에서 받은 목록으로 바뀝니다.
+const guestCategories = () => [
+  ALL_CATEGORY,
+  ...Object.entries(CATEGORY_META).map(([name, { key, emoji }]) => ({ id: key, label: `${emoji} ${name}` })),
+]
+
 
 export const INVITE_CODE_LENGTH = 6
 
@@ -33,9 +38,8 @@ export const useLobbyStore = defineStore('lobby', () => {
   // 방 만들기 폼 (주제를 불러온 뒤 카테고리를 맞추므로 먼저 선언합니다)
   const newRoomForm = ref({ title: '', category: 'love', topicMode: 'random', topicId: null, isPrivate: false, password: '', step1: 60, step2: 180, step3: 60 })
 
-  // 카테고리: 로그인 전에는 로비 필터용 목업을 보여 주고, 로그인하면 백엔드 데이터로 바꿉니다.
-  // 주제: 백엔드에서 받은 것만 씁니다. 목업으로 채우지 않아서, 불러오기에 실패하면 빈 목록이 보여요.
-  const categories = ref(structuredClone(categorySeed))
+  // 주제는 백엔드에서 받은 것만 씁니다. 불러오기에 실패하면 빈 목록이 보여요.
+  const categories = ref(guestCategories())
   const topics = ref({}) // { [카테고리 키]: [주제] }
   const summaries = ref([])
   const current = ref(null)
@@ -89,7 +93,7 @@ export const useLobbyStore = defineStore('lobby', () => {
       current.value = null
       summaries.value = []
       inviteTarget.value = null
-      categories.value = structuredClone(categorySeed)
+      categories.value = guestCategories()
       topics.value = {}
       isTopicsLoaded.value = false
     }
