@@ -8,6 +8,13 @@ export const myRoom = () => http.get(`${base}/me`).then(data)
 export const createRoom = body => http.post(base, body).then(data)
 export const findInvite = code => http.get(`${base}/invites/${encodeURIComponent(code)}`).then(data)
 export const joinRoom = (id, password) => http.post(`${base}/${id}/join`, { password }).then(data)
+export const startGame = id => http.post(`${base}/${id}/games`).then(data)
+export const currentGame = id => http.get(`${base}/${id}/games/current`).then(data)
+export const voteSkip = (id, game) => http.put(
+  `${base}/${id}/games/${game.gameId}/stages/${game.stage}/skip`, null,
+  { params: { agreed: !game.mySkip } },
+).then(data)
+export const leaveGame = (id, gameId) => http.delete(`${base}/${id}/games/${gameId}/players/me`)
 export const leaveRoom = id => http.delete(`${base}/${id}/members/me`)
 export const setReady = (id, ready) => http.put(`${base}/${id}/members/me/ready`, { ready })
 export const settings = (id, body) => http.put(`${base}/${id}/settings`, body)
