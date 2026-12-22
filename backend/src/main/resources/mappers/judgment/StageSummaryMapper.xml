@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.judgment.mapper.StageSummaryMapper">
+    <insert id="saveStageSummary">
+        INSERT INTO game_stage_summaries (game_id, stage, summary_a, summary_b)
+        VALUES (#{gameId}, #{stage}, #{summaryA}, #{summaryB})
+        ON DUPLICATE KEY UPDATE
+            summary_a = #{summaryA},
+            summary_b = #{summaryB}
+    </insert>
+
+    <select id="getStageSummary" resultType="com.ssafy.domain.judgment.model.StageSummary">
+        SELECT id, game_id, stage, summary_a, summary_b, created_at
+        FROM game_stage_summaries
+        WHERE game_id = #{gameId} AND stage = #{stage}
+    </select>
+</mapper>

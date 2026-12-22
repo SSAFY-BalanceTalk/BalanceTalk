@@ -1,24 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { judgePractice, judgmentError, summarizePractice } from '../api/judgment.js'
 import { useAuthStore } from './auth.js'
 import { useCardStore } from './cards.js'
 import { useLobbyStore } from './lobby.js'
 import { useUiStore } from './ui.js'
 
-// 상대·AI 응답은 아직 목업입니다. 백엔드가 붙으면 이 문장들이 서버 응답으로 바뀝니다.
-const MOCK = {
-  opponentOpening: '현실적으로 지속할 수 있는지와 주변 사람에게 미치는 영향을 따지면 제 입장이 더 합리적입니다.',
-  myOpeningFallback: '장기적으로 감당할 수 있는 쪽이 어디인지 따져 보면 제 선택이 더 현실적입니다.',
-  myClosingFallback: '일관된 근거와 구체적인 사례로 보여드렸듯, 제 선택이 더 합리적입니다.',
-  opponentReply: '그건 단기적인 시각입니다. 오래 쌓이는 부담까지 생각하면 제 주장이 더 설득력 있습니다.',
-  summaryA: '현실적인 제약을 구체적인 사례로 들며 실용적인 우위를 논리적으로 보여 줌.',
-  summaryB: '단기적인 불편보다 장기적인 삶의 질이라는 가치를 일관되게 강조함.',
-}
+// 연습은 혼자 A·B를 모두 쓰므로 시간을 넉넉하게 줍니다.
+const PRACTICE_PHASES = { step1: 180, step2: 300, step3: 180 }
 
-const today = () => {
-  const d = new Date()
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
-}
+const emptySides = () => ({ sideA: '', sideB: '' })
 
 export const useBattleStore = defineStore('battle', () => {
   const ui = useUiStore()
@@ -26,7 +17,10 @@ export const useBattleStore = defineStore('battle', () => {
   const lobby = useLobbyStore()
   const cards = useCardStore()
 
-  const currentRoom = computed(() => lobby.active)
+  // 연습 중이면 가짜 방, 아니면 실제로 들어간 방
+  const practiceRoom = ref(null)
+  const isPractice = computed(() => !!practiceRoom.value)
+  const currentRoom = computed(() => practiceRoom.value ?? lobby.active)
   const battleTopic = ref({ id: '', sideA: '', sideB: '' })
   const phaseDurations = computed(() => {
     const cfg = currentRoom.value?.phaseConfig ?? { step1: 60, step2: 180, step3: 60 }
@@ -36,12 +30,10 @@ export const useBattleStore = defineStore('battle', () => {
   const phaseTimeLeft = ref(20)
   const timeLeft = ref(170)
   let timer = null
-  let replyTimer = null
-  let mockTimers = []
 
   // 준비 화면 상태: waiting(대기) → reveal(주제 공개 연출) → playing(배틀)
   const stage = ref('waiting')
-  const me = computed(() => currentRoom.value?.members.find(m => m.userId === auth.currentUser.id))
+  const me = computed(() => currentRoom.value?.members?.find(m => m.userId === auth.currentUser.id))
   const opponent = computed(() => me.value && currentRoom.value?.members.find(m => m.userId !== auth.currentUser.id))
   const opponentJoined = computed(() => !!opponent.value)
   const opponentReady = computed(() => !!opponent.value?.ready)
@@ -49,15 +41,27 @@ export const useBattleStore = defineStore('battle', () => {
   const opponentName = computed(() => opponent.value?.nickname ?? '')
   const isHost = computed(() => !!me.value?.host)
 
-  const hasSubmittedOpening = ref(false)
-  const hasSubmittedClosing = ref(false)
-  const openingArguments = ref({ sideA: '', sideB: '' })
-  const closingArguments = ref({ sideA: '', sideB: '' })
-  const aiMidSummary = ref(null)
+  const mySide = ref('A') // 지금 글을 쓰는 쪽. 연습에서는 직접 바꿀 수 있습니다.
+  const sideKey = computed(() => `side${mySide.value}`)
+  const openingArguments = ref(emptySides())
+  const closingArguments = ref(emptySides())
+  const hasSubmittedOpening = computed(() => !!openingArguments.value[sideKey.value])
+  const hasSubmittedClosing = computed(() => !!closingArguments.value[sideKey.value])
   const chatInput = ref('')
-  const chatMessages = ref([])
+  const chatMessages = ref([]) // { id, side, text, time }
+
+  // AI 요청 상태: idle(요청 전) → loading(기다리는 중) → done(완료) | error(실패)
+  const aiMidSummary = ref(null)
+  const summaryStatus = ref('idle')
+  const judgeStatus = ref('idle')
+  const judgeResult = ref(null)
+  const judgeErrorMessage = ref('')
   const isJudgeModalOpen = ref(false)
-  const isJudging = ref(false)
+
+  // 요청을 보낸 뒤 토론을 나가거나 내용이 바뀌면 번호가 달라져서, 늦게 온 응답을 버릴 수 있습니다.
+  let summaryRequestNo = 0
+  let judgeRequestNo = 0
+  let summarizedCount = -1 // 몇 개의 채팅으로 요약했는지. 채팅이 늘면 다시 요약합니다.
 
   const formattedTimer = computed(() => {
     const m = String(Math.floor(timeLeft.value / 60)).padStart(2, '0')
@@ -76,10 +80,13 @@ export const useBattleStore = defineStore('battle', () => {
     (currentPhase.value === 1 && hasSubmittedOpening.value) ||
     (currentPhase.value === 3 && hasSubmittedClosing.value))
 
+  const inputMaxLength = computed(() => (currentPhase.value === 2 ? 300 : 500))
+
   const phaseInputPlaceholder = computed(() => {
-    if (currentPhase.value === 1) return hasSubmittedOpening.value ? '핵심 근거 등록 완료' : '핵심 근거 입력 (1회)...'
-    if (currentPhase.value === 3) return hasSubmittedClosing.value ? '최후 변론 등록 완료' : '최후 변론 입력 (1회)...'
-    return '메시지 입력...'
+    const who = isPractice.value ? `${mySide.value}측 ` : ''
+    if (currentPhase.value === 1) return hasSubmittedOpening.value ? `${who}핵심 근거 등록 완료` : `${who}핵심 근거 입력 (1회)...`
+    if (currentPhase.value === 3) return hasSubmittedClosing.value ? `${who}최후 변론 등록 완료` : `${who}최후 변론 입력 (1회)...`
+    return `${who}메시지 입력...`
   })
 
   const submitButtonLabel = computed(() => {
@@ -87,15 +94,56 @@ export const useBattleStore = defineStore('battle', () => {
     return isInputLocked.value ? '완료' : '등록'
   })
 
-  const ensureOpening = () => {
-    if (!openingArguments.value.sideA) {
-      openingArguments.value.sideA = MOCK.myOpeningFallback
-      hasSubmittedOpening.value = true
+  const hasAnyStatement = computed(() =>
+    chatMessages.value.length > 0 ||
+    [openingArguments.value, closingArguments.value].some(a => a.sideA || a.sideB))
+
+  // AI에 보낼 토론 내용. 쓰지 않은 변론은 null로 보내면 서버가 (미제출)로 처리합니다.
+  const debateBody = () => ({
+    topicId: battleTopic.value.id,
+    openingA: openingArguments.value.sideA || null,
+    openingB: openingArguments.value.sideB || null,
+    closingA: closingArguments.value.sideA || null,
+    closingB: closingArguments.value.sideB || null,
+    messages: chatMessages.value.map(m => ({ messageId: m.id, side: m.side, content: m.text })),
+  })
+
+  // 2단계가 끝나면 자유토론을 요약합니다. 기다리는 동안에도 3단계는 그대로 진행됩니다.
+  const requestSummary = async () => {
+    if (!isPractice.value) return // 실제 경기의 요약은 서버가 만들어 보내 줍니다
+    const count = chatMessages.value.length
+    if (count === summarizedCount && summaryStatus.value !== 'error') return
+    summarizedCount = count
+    const requestNo = ++summaryRequestNo
+    summaryStatus.value = 'loading'
+    try {
+      const { summaryA, summaryB } = await summarizePractice(debateBody())
+      if (requestNo !== summaryRequestNo) return
+      aiMidSummary.value = { sideASummary: summaryA, sideBSummary: summaryB }
+      summaryStatus.value = 'done'
+    } catch (error) {
+      if (requestNo !== summaryRequestNo) return
+      console.error('AI 요약에 실패했습니다.', error)
+      summaryStatus.value = 'error'
     }
   }
 
-  const ensureMidSummary = () => {
-    if (!aiMidSummary.value) aiMidSummary.value = { sideASummary: MOCK.summaryA, sideBSummary: MOCK.summaryB }
+  const requestJudgment = async () => {
+    if (!isPractice.value || judgeStatus.value === 'loading') return // 실제 경기의 판정은 서버가 시작합니다
+    const requestNo = ++judgeRequestNo
+    judgeStatus.value = 'loading'
+    judgeResult.value = null
+    try {
+      const result = await judgePractice(debateBody())
+      if (requestNo !== judgeRequestNo) return
+      judgeResult.value = result
+      judgeStatus.value = 'done'
+    } catch (error) {
+      if (requestNo !== judgeRequestNo) return
+      console.error('AI 판정에 실패했습니다.', error)
+      judgeErrorMessage.value = judgmentError(error)
+      judgeStatus.value = 'error'
+    }
   }
 
   const setPhase = (phase) => {
@@ -105,30 +153,22 @@ export const useBattleStore = defineStore('battle', () => {
       phaseTimeLeft.value = d.step1
       timeLeft.value = d.total
     } else if (phase === 2) {
-      ensureOpening()
       phaseTimeLeft.value = d.step2
       timeLeft.value = d.step2 + d.step3
     } else {
-      ensureOpening()
-      ensureMidSummary()
       phaseTimeLeft.value = d.step3
       timeLeft.value = d.step3
+      requestSummary()
     }
   }
 
-  const later = (fn, ms) => { mockTimers.push(setTimeout(fn, ms)) }
-
   const stop = () => {
     clearInterval(timer)
-    clearTimeout(replyTimer)
-    mockTimers.forEach(clearTimeout)
-    mockTimers = []
     timer = null
   }
 
   const tick = () => {
-    if (timeLeft.value <= 0) return finishBattleAndJudge()
-    timeLeft.value--
+    if (timeLeft.value > 0) timeLeft.value--
     if (phaseTimeLeft.value > 0) phaseTimeLeft.value--
     if (phaseTimeLeft.value > 0) return
     if (currentPhase.value === 1) {
@@ -136,10 +176,54 @@ export const useBattleStore = defineStore('battle', () => {
       ui.showToast('📌 2단계 시작! 핵심 근거가 공개되었습니다.')
     } else if (currentPhase.value === 2) {
       setPhase(3)
-      ui.showToast('🤖 3단계 시작! AI 요약이 추가되었습니다.')
+      ui.showToast('🤖 3단계 시작! AI가 자유토론을 요약하고 있어요.')
     } else {
       finishBattleAndJudge()
     }
+  }
+
+  const start = () => {
+    stop()
+    timer = setInterval(tick, 1000)
+  }
+
+  const reset = () => {
+    stop()
+    summaryRequestNo++
+    judgeRequestNo++
+    summarizedCount = -1
+    mySide.value = 'A'
+    openingArguments.value = emptySides()
+    closingArguments.value = emptySides()
+    chatInput.value = ''
+    chatMessages.value = []
+    aiMidSummary.value = null
+    summaryStatus.value = 'idle'
+    judgeStatus.value = 'idle'
+    judgeResult.value = null
+    isJudgeModalOpen.value = false
+  }
+
+  // 연습 시작: 무작위 주제로 혼자 A·B를 모두 써 보고 AI 판정을 받습니다.
+  const startPractice = () => {
+    const all = Object.entries(lobby.topics).flatMap(([category, list]) => list.map(topic => ({ category, topic })))
+    if (!all.length) return false
+    const others = all.filter(({ topic }) => topic.id !== battleTopic.value.id)
+    const pool = others.length ? others : all
+    const { category, topic } = pool[Math.floor(Math.random() * pool.length)]
+    reset()
+    practiceRoom.value = { id: '연습', title: topic.question, category, phaseConfig: PRACTICE_PHASES }
+    battleTopic.value = topic
+    stage.value = 'playing'
+    setPhase(1)
+    start()
+    return true
+  }
+
+  const endPractice = () => {
+    reset()
+    practiceRoom.value = null
+    stage.value = 'waiting'
   }
 
   const toggleReady = () => lobby.ready(!meReady.value)
@@ -149,67 +233,52 @@ export const useBattleStore = defineStore('battle', () => {
     if (!text || isInputLocked.value) return
 
     if (currentPhase.value === 1) {
-      openingArguments.value.sideA = text
-      hasSubmittedOpening.value = true
-      chatInput.value = ''
+      openingArguments.value[sideKey.value] = text
       ui.showToast('핵심 근거 등록 완료')
-      return
-    }
-
-    if (currentPhase.value === 3) {
-      closingArguments.value.sideA = text
-      hasSubmittedClosing.value = true
-      chatMessages.value.push({ id: Date.now(), sender: 'me', text: `[최후 변론] ${text}`, time: '방금 전' })
-      chatInput.value = ''
+    } else if (currentPhase.value === 3) {
+      closingArguments.value[sideKey.value] = text
       ui.showToast('최후 변론 등록 완료')
-      return
+    } else {
+      chatMessages.value.push({ id: chatMessages.value.length + 1, side: mySide.value, text, time: '방금 전' })
     }
-
-    chatMessages.value.push({ id: Date.now(), sender: 'me', text, time: '방금 전' })
     chatInput.value = ''
-    clearTimeout(replyTimer)
-    replyTimer = setTimeout(() => {
-      if (!currentRoom.value || isJudgeModalOpen.value) return
-      chatMessages.value.push({ id: Date.now() + 1, sender: 'opponent', text: MOCK.opponentReply, time: '방금 전' })
-    }, 1200)
   }
 
   const finishBattleAndJudge = () => {
+    if (!hasAnyStatement.value) {
+      stop()
+      ui.showToast('작성한 내용이 없어서 판정할 수 없어요.')
+      return
+    }
     stop()
-    ensureOpening()
-    ensureMidSummary()
-    if (!closingArguments.value.sideA) closingArguments.value.sideA = MOCK.myClosingFallback
     isJudgeModalOpen.value = true
-    isJudging.value = true
-    setTimeout(() => { isJudging.value = false }, 1600)
+    requestJudgment()
   }
 
-  // 판정 모달을 닫을 때: 로그인했다면 승리 카드를 도감에 넣습니다.
-  const collectRewardAndClose = () => {
-    if (auth.isLoggedIn) {
-      cards.addCard({
-        category: currentRoom.value?.category || 'spicy',
-        claim: battleTopic.value.sideA,
-        opponentClaim: battleTopic.value.sideB,
-        score: 88,
-        acquiredAt: today(),
-        step1Argument: openingArguments.value.sideA,
-        step2AiSummary: aiMidSummary.value?.sideASummary || '핵심 반박 포인트를 논리적으로 전개함.',
-        step3Closing: closingArguments.value.sideA,
-      })
-      ui.showToast('🎉 승리 카드가 도감에 추가되었습니다!')
-    } else {
-      ui.showToast('로그인 시 승리 카드를 수집할 수 있습니다.')
-    }
+  const closeJudgeModal = () => {
     isJudgeModalOpen.value = false
+    // 실제 경기라면 서버가 만든 승리 카드를 도감에 반영합니다.
+    if (!isPractice.value && auth.isLoggedIn) cards.loadMyCards()
+  }
+
+  // 메시지 ID('3', 'A-OPENING')로 발언 내용을 찾습니다. 판정 결과의 결정적 발언을 보여 줄 때 씁니다.
+  const findStatement = (messageId) => {
+    const argument = /^([AB])-(OPENING|CLOSING)$/.exec(messageId ?? '')
+    if (argument) {
+      const source = argument[2] === 'OPENING' ? openingArguments : closingArguments
+      return source.value[`side${argument[1]}`]
+    }
+    return chatMessages.value.find(m => String(m.id) === messageId)?.text ?? ''
   }
 
   return {
-    currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
-    hasSubmittedOpening, hasSubmittedClosing, openingArguments, closingArguments, aiMidSummary,
-    chatInput, chatMessages, isJudgeModalOpen, isJudging,
+    currentRoom, isPractice, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
+    mySide, hasSubmittedOpening, hasSubmittedClosing, openingArguments, closingArguments,
+    aiMidSummary, summaryStatus, judgeStatus, judgeResult, judgeErrorMessage,
+    chatInput, chatMessages, isJudgeModalOpen,
     stage, opponentJoined, opponentReady, meReady, isHost,
-    opponentName, formattedTimer, phaseGuideText, isInputLocked, phaseInputPlaceholder, submitButtonLabel,
-    toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, collectRewardAndClose,
+    opponentName, formattedTimer, phaseGuideText, isInputLocked, inputMaxLength, phaseInputPlaceholder, submitButtonLabel,
+    toggleReady, stop, setPhase, sendChatMessage, finishBattleAndJudge, closeJudgeModal,
+    requestSummary, requestJudgment, startPractice, endPractice, findStatement,
   }
 })

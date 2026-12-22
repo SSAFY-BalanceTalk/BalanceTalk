@@ -23,9 +23,19 @@ spring:
               - email
               - profile
               - openid
+
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        model: ${OPENAI_MODEL}
+      base-url: ${OPENAI_BASE_URL}
 jwt:
   secret: ${JWT_SECRET}
   access-token-expiration: 3600000
+judgment:
+  # AI 판정 연습 API. 부를 때마다 AI 비용이 들어서 배포할 때는 false로 끈다.
+  practice-enabled: ${JUDGMENT_PRACTICE_ENABLED:true}
 server:
   port: 8080
 

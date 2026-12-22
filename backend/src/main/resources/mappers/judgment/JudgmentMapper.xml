@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.judgment.mapper.JudgmentMapper">
+    <insert id="createJudgment">
+        INSERT INTO judgments (game_id, status)
+        VALUES (#{gameId}, 'PROCESSING')
+    </insert>
+
+    <select id="getJudgmentByGameId" resultType="com.ssafy.domain.judgment.model.Judgment">
+        SELECT id, game_id, status, winner_side, winner_user_id, score_a, score_b,
+        summary, detail, error_reason, created_at, updated_at
+        FROM judgments
+        WHERE game_id = #{gameId}
+    </select>
+
+    <update id="restartJudgment">
+        UPDATE judgments
+        SET status = 'PROCESSING', error_reason = NULL
+        WHERE game_id = #{gameId} AND status = 'FAILED'
+    </update>
+
+    <update id="completeJudgment">
+        UPDATE judgments
+        SET status = 'COMPLETED',
+            winner_side = #{winnerSide},
+            winner_user_id = #{winnerUserId},
+            score_a = #{scoreA},
+            score_b = #{scoreB},
+            summary = #{summary},
+            detail = #{detail}
+        WHERE game_id = #{gameId} AND status = 'PROCESSING'
+    </update>
+
+    <update id="failJudgment">
+        UPDATE judgments
+        SET status = 'FAILED', error_reason = #{errorReason}
+        WHERE game_id = #{gameId} AND status = 'PROCESSING'
+    </update>
+</mapper>

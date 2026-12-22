@@ -3,6 +3,7 @@ import LobbyView from '../views/LobbyView.vue'
 import BattleView from '../views/BattleView.vue'
 import RecordsView from '../views/RecordsView.vue'
 import { useAuthStore } from '../stores/auth.js'
+import { useBattleStore } from '../stores/battle.js'
 import { useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
 
@@ -31,6 +32,20 @@ const router = createRouter({
         } catch {
           ui.showToast('방 정보를 불러오지 못했어요.')
         }
+        return { name: 'lobby' }
+      },
+    },
+    // AI 판정 연습: 방 없이 혼자 A·B를 모두 써 보고 실제 AI 요약과 판정을 받습니다.
+    {
+      path: '/practice',
+      name: 'practice',
+      component: BattleView,
+      meta: { requiresAuth: true },
+      beforeEnter: async () => {
+        const lobby = useLobbyStore()
+        if (!lobby.isTopicsLoaded) await lobby.loadTopicCatalog()
+        if (useBattleStore().startPractice()) return true
+        useUiStore().showToast('연습할 주제를 불러오지 못했어요.')
         return { name: 'lobby' }
       },
     },

@@ -30,13 +30,5 @@ export const useCardStore = defineStore('cards', () => {
     }
   }, { immediate: true })
 
-  // 게임이 아직 목업이라 battle.js가 판정 후 화면에만 카드를 넣습니다. (새로고침하면 사라짐)
-  // 게임·판정이 붙으면 이 함수 대신 loadMyCards()를 다시 부르면 됩니다.
-
-  const addCard = (card) => {
-    const nextId = Math.max(0, ...collectedCards.value.map((c) => c.id)) + 1
-    collectedCards.value.unshift({ id: nextId, ...card })
-  }
-
-  return { collectedCards, selectedCardDetail, loadMyCards, addCard }
+  return { collectedCards, selectedCardDetail, loadMyCards }
 })
