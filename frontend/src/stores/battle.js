@@ -237,6 +237,11 @@ export const useBattleStore = defineStore('battle', () => {
       return
     }
     if (stage.value !== 'playing') reset()
+    if (battleTopic.value.stage !== game.stage || game.myArgument || game.status !== 'PLAYING') {
+      chatInput.value = ''
+    }
+    openingArguments.value = { sideA: game.openingA, sideB: game.openingB }
+    closingArguments.value = { sideA: game.closingA, sideB: game.closingB }
     stage.value = 'playing'
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
@@ -258,6 +263,7 @@ export const useBattleStore = defineStore('battle', () => {
   const toggleReady = () => lobby.ready(!meReady.value)
 
   const sendChatMessage = () => {
+    if (!isPractice.value) return
     const text = chatInput.value.trim()
     if (!text || isInputLocked.value) return
 

@@ -10,6 +10,9 @@ export const findInvite = code => http.get(`${base}/invites/${encodeURIComponent
 export const joinRoom = (id, password) => http.post(`${base}/${id}/join`, { password }).then(data)
 export const startGame = id => http.post(`${base}/${id}/games`).then(data)
 export const currentGame = id => http.get(`${base}/${id}/games/current`).then(data)
+export const submitArgument = (id, game, content) => http.post(
+  `${base}/${id}/games/${game.gameId}/stages/${game.stage}/arguments`, { content },
+).then(data)
 export const voteSkip = (id, game) => http.put(
   `${base}/${id}/games/${game.gameId}/stages/${game.stage}/skip`, null,
   { params: { agreed: !game.mySkip } },

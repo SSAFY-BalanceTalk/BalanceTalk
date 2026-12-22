@@ -26,6 +26,7 @@ class GameStartTest extends RoomApiTestSupport {
                 question VARCHAR(100), assumptions VARCHAR(500), side_a_label VARCHAR(50), side_b_label VARCHAR(50))
                 """);
         db.execute(Files.readString(Path.of("db/game-schema.sql")));
+        db.execute(Files.readString(Path.of("db/argument-schema.sql")));
         db.execute("""
                 INSERT INTO topics VALUES (10,7,'ACTIVE','Q',NULL,'A','B'),
                 (11,8,'ACTIVE','Other',NULL,'X','Y'),(12,7,'DELETED','Old',NULL,'X','Y')
@@ -104,6 +105,76 @@ class GameStartTest extends RoomApiTestSupport {
         var state = gameService.current(1, 6);
         assertEquals(GameStage.FREE_DEBATE, state.stage());
         assertFalse(state.mySkip() || state.opponentSkip());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions submit(long user, String stage, String text)
+            throws Exception {
+        return mvc.perform(post(URL + "/1/stages/{stage}/arguments", stage).with(asUser(user))
+                .contentType("application/json").content("""
+                        {"content":"%s"}
+                        """.formatted(text)));
+    }
+
+    @Test
+    void argumentsStayPrivateUntilBothSubmit() throws Exception {
+        var host = gameService.start(1, 1);
+        submit(1, "OPENING", "first secret").andExpect(status().isOk())
+                .andExpect(jsonPath("$.myArgument").value("first secret"));
+        mvc.perform(get(URL + "/current").with(asUser(6)))
+                .andExpect(jsonPath("$.opponentSubmitted").value(true))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("first secret"))));
+        submit(1, "OPENING", "edit").andExpect(status().isConflict());
+        submit(6, "OPENING", "reply").andExpect(jsonPath("$.stage").value("FREE_DEBATE"));
+        var open = gameService.current(1, 6);
+        assertEquals("first secret", host.mySide().equals("A") ? open.openingA() : open.openingB());
+        assertEquals("reply", host.mySide().equals("A") ? open.openingB() : open.openingA());
+        expireStage();
+        submit(6, "CLOSING", "last secret").andExpect(status().isOk());
+        mvc.perform(get(URL + "/current").with(asUser(1)))
+                .andExpect(jsonPath("$.opponentSubmitted").value(true))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("last secret"))));
+        submit(1, "CLOSING", "done").andExpect(jsonPath("$.status").value("JUDGING"));
+        var end = gameService.current(1, 1);
+        assertEquals("last secret", host.mySide().equals("A") ? end.closingB() : end.closingA());
+        submit(6, "CLOSING", "edit").andExpect(status().isConflict());
+    }
+
+    @Test
+    void invalidArgumentsAreRejectedAndTimeoutRevealsOnlySubmittedText() throws Exception {
+        gameService.start(1, 1);
+        submit(3, "OPENING", "other").andExpect(status().isNotFound());
+        submit(1, "FREE_DEBATE", "chat").andExpect(status().isBadRequest());
+        submit(1, "CLOSING", "early").andExpect(status().isConflict());
+        submit(1, "OPENING", "   ").andExpect(status().isBadRequest());
+        submit(1, "OPENING", "가".repeat(501)).andExpect(status().isBadRequest());
+        submit(1, "OPENING", "가".repeat(500)).andExpect(status().isOk());
+        db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
+        submit(6, "OPENING", "late").andExpect(status().isConflict());
+        scheduler.tick();
+        var state = gameService.current(1, 6);
+        assertEquals("가".repeat(500), state.mySide().equals("A") ? state.openingB() : state.openingA());
+        assertNull(state.mySide().equals("A") ? state.openingA() : state.openingB());
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM arguments", Integer.class));
+    }
+
+    @Test
+    void concurrentSubmissionsAdvanceOnce() throws Exception {
+        gameService.start(1, 1);
+        var barrier = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> {
+                barrier.await();
+                return submit(1, "OPENING", "first");
+            });
+            var second = executor.submit(() -> {
+                barrier.await();
+                return submit(6, "OPENING", "second");
+            });
+            first.get().andExpect(status().isOk());
+            second.get().andExpect(status().isOk());
+        }
+        assertEquals(GameStage.FREE_DEBATE, gameService.current(1, 1).stage());
+        assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM arguments", Integer.class));
     }
 
     private void expireStage() {

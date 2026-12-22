@@ -138,7 +138,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     }
   }
 
-  async function mutate(action) {
+  async function mutate(action, errorMessage = api.roomError) {
     if (busy.value) return false
     busy.value = true
     revision++
@@ -146,7 +146,7 @@ export const useLobbyStore = defineStore('lobby', () => {
       await action()
       return true
     } catch (error) {
-      useUiStore().showToast(api.roomError(error))
+      useUiStore().showToast(errorMessage(error))
       return false
     } finally {
       busy.value = false
@@ -221,6 +221,14 @@ export const useLobbyStore = defineStore('lobby', () => {
     f.password = ''
   })
 
+  const submitArgument = content => mutate(async () => {
+    const { id, game } = active.value
+    current.value.game = await api.submitArgument(id, game, content)
+  }, error => ({
+    400: '변론은 공백만 입력할 수 없어요. 1~500자로 입력해 주세요.',
+    409: '이미 제출했거나 제출 시간이 끝났어요.',
+  })[error.response?.status] ?? '변론을 제출하지 못했어요. 다시 시도해 주세요.')
+
   const voteSkip = () => mutate(async () => {
     const { id, game } = active.value
     current.value.game = await api.voteSkip(id, game)
@@ -251,7 +259,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     categories, topics, rooms, isTopicsLoaded, loadTopicCatalog,
     selectedCategory, searchQuery, onlyWaiting, excludePrivate, filteredRooms, resetFilters,
     getCategoryLabel, getTopicsByCategory, findRoom, active, busy, editing, refresh, enter, byCode,
-    openForm, saveForm, startGame, voteSkip, ready, renew, leave,
+    openForm, saveForm, startGame, voteSkip, submitArgument, ready, renew, leave,
     newRoomForm, newRoomError, formattedNewRoomTotalTime,
   }
 })

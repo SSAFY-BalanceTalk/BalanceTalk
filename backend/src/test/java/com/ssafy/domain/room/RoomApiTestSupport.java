@@ -1,5 +1,9 @@
 package com.ssafy.domain.room;
 
+import com.ssafy.domain.argument.controller.ArgumentController;
+import com.ssafy.domain.argument.mapper.ArgumentMapper;
+import com.ssafy.domain.argument.service.ArgumentService;
+import com.ssafy.domain.argument.service.ArgumentServiceImpl;
 import com.ssafy.domain.game.controller.GameController;
 import com.ssafy.domain.game.mapper.GameMapper;
 import com.ssafy.domain.game.service.GameServiceImpl;
@@ -92,7 +96,11 @@ abstract class RoomApiTestSupport {
         game.addAdvice(transaction);
         gameService = (GameService) game.getProxy();
         scheduler = new GameStageScheduler(session.getMapper(GameMapper.class), gameService);
-        mvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService), new GameController(gameService))
+        var arguments = new ProxyFactory(new ArgumentServiceImpl(session.getMapper(ArgumentMapper.class),
+                session.getMapper(RoomMapper.class), gameService, event -> {}));
+        arguments.addAdvice(transaction);
+        mvc = MockMvcBuilders.standaloneSetup(new RoomController(roomService), new GameController(gameService),
+                        new ArgumentController((ArgumentService) arguments.getProxy()))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .addFilters(new SecurityContextHolderFilter(contexts))
                 .build();
