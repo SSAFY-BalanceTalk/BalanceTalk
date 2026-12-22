@@ -45,6 +45,7 @@ export const useBattleStore = defineStore('battle', () => {
   const isHost = computed(() => !!me.value?.host)
 
   const mySide = ref('A')
+  const opponentSide = computed(() => mySide.value === 'A' ? 'B' : 'A')
   const openingArguments = ref(emptySides())
   const closingArguments = ref(emptySides())
   const chatInput = ref('')
@@ -64,17 +65,15 @@ export const useBattleStore = defineStore('battle', () => {
   })
 
   const phaseGuideText = computed(() => {
-    const d = phaseDurations.value
-    if (currentPhase.value === 4) return '판정 대기 중'
-    if (currentPhase.value === 1) return `📌 1단계 (${d.step1}초) · 핵심 근거 1회 작성`
-    if (currentPhase.value === 2) return `🔥 2단계 (${d.step2}초) · 자유 반박 배틀`
-    return `🏁 3단계 (${d.step3}초) · 최후 변론 1회 작성`
+    if (currentPhase.value === 1) return '1단계 · 핵심 근거 1회 작성'
+    if (currentPhase.value === 2) return '2단계 · 자유 반박 배틀'
+    return '자유토론 기록 · 읽기 전용'
   })
 
   const phaseInputPlaceholder = computed(() => {
-    if (currentPhase.value === 1) return '핵심 근거 입력 (1회)...'
-    if (currentPhase.value === 3) return '최후 변론 입력 (1회)...'
-    return '메시지 입력...'
+    if (currentPhase.value === 1) return '나의 입장을 뒷받침할 핵심 근거를 작성하세요.'
+    if (currentPhase.value === 3) return '나의 입장을 최종적으로 정리하세요.'
+    return '상대방의 주장에 반박해 보세요.'
   })
 
   const stop = () => {
@@ -184,7 +183,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   return {
     currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
-    mySide, openingArguments, closingArguments,
+    mySide, opponentSide, openingArguments, closingArguments,
     aiMidSummary, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,
     stage, revealElapsed, opponentJoined, opponentReady, meReady, isHost,
