@@ -46,13 +46,15 @@ export const useAuthStore = defineStore('auth', () => {
     return redirect
   }
 
-  // 앱 시작 시: 토큰이 있으면 내 정보를 다시 불러옵니다. 토큰이 잘못됐으면 로그아웃 처리.
+  // 새로고침 후: 토큰으로 내 정보를 다시 불러옵니다. 401 로그아웃은 http.js가 처리합니다.
   const loadMe = async () => {
     if (!isLoggedIn.value) return
     try {
       applyMe(await fetchMe())
-    } catch {
-      clearSession()
+    } catch (e) {
+      if (e.response?.status === 401) return
+      if (e.response?.status === 404) return clearSession() // 탈퇴한 회원
+      ui.showToast('내 정보를 불러오지 못했어요. 잠시 후 새로고침해 주세요.')
     }
   }
 

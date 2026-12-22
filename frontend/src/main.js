@@ -3,8 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router/index.js'
 import './assets/main.css'
-import { useAuthStore } from './stores/auth.js'
 
+// 새로고침 뒤 내 정보 복구는 router의 beforeEach에서 합니다.
 const app = createApp(App).use(createPinia()).use(router)
-useAuthStore().loadMe() // 새로고침해도 토큰으로 내 정보 복구
 app.mount('#app')

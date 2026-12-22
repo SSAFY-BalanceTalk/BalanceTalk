@@ -80,15 +80,17 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const ui = useUiStore()
   ui.isMobileMenuOpen = false
   const auth = useAuthStore()
+  // 새로고침 직후에는 토큰만 있으므로 내 정보를 먼저 불러온 뒤 로그인과 닉네임을 확인합니다.
+  if (auth.isLoggedIn && !auth.currentUser.id && to.name !== 'oauthCallback') await auth.loadMe()
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     ui.openAuthModal('login')
     return { name: 'lobby' }
   }
-  // 닉네임을 아직 안 정했으면 닉네임 화면으로 보냅니다. (내 정보를 불러온 뒤에만 판단)
+  // 닉네임을 아직 안 정했으면 닉네임 화면으로 보냅니다. (서버 오류로 내 정보를 못 불러왔으면 그대로 둡니다)
   if (auth.isLoggedIn && auth.currentUser.id && !auth.currentUser.nicknameConfigured
       && !['nickname', 'oauthCallback'].includes(to.name)) {
     return { name: 'nickname', query: { redirect: to.fullPath } }
