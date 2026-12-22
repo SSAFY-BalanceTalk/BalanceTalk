@@ -1,7 +1,10 @@
 package com.ssafy.global.config;
 
 import com.ssafy.global.websocket.WebSocketAuthInterceptor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -18,9 +21,16 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final WebSocketAuthInterceptor auth;
+    private final long heartbeatMs;
     private final String frontendUrl;
+    private final ThreadPoolTaskScheduler scheduler;
 
-    public WebSocketConfig(WebSocketAuthInterceptor auth, @Value("${app.frontend-url}") String frontendUrl) {
+    public WebSocketConfig(WebSocketAuthInterceptor auth,
+                           @Qualifier("roomScheduler") ThreadPoolTaskScheduler scheduler,
+                           @Value("${app.frontend-url}") String frontendUrl,
+                           @Value("${app.room.heartbeat-ms:10000}") long heartbeatMs) {
+        this.heartbeatMs = heartbeatMs;
+        this.scheduler = scheduler;
         this.auth = auth;
         this.frontendUrl = frontendUrl;
     }
@@ -39,9 +49,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         });
     }
 
+    @Bean
+    public static ThreadPoolTaskScheduler roomScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(3);
+        scheduler.setThreadNamePrefix("room-events-");
+        scheduler.setRemoveOnCancelPolicy(true);
+        return scheduler;
+    }
+
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");
+        registry.enableSimpleBroker("/topic")
+                .setTaskScheduler(scheduler)
+                .setHeartbeatValue(new long[]{heartbeatMs, heartbeatMs});
         registry.setApplicationDestinationPrefixes("/app");
     }
 

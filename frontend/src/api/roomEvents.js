@@ -40,6 +40,8 @@ export function useRoomEvents(destination, refresh, fallbackMs) {
     })
     const client = new Client({
       brokerURL: url.href,
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
       reconnectDelay: 4000,
       connectionTimeout: 8000,
       beforeConnect: () => {

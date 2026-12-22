@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.google.client-secret=test",
         "jwt.secret=room-events-integration-test-only-123456789",
+        "app.room.heartbeat-ms=150",
         "app.frontend-url=http://localhost:5173"
 })
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -47,8 +48,8 @@ class RoomWebSocketTest {
         db.execute("INSERT INTO users VALUES (1,'host'),(2,'guest'),(3,'other')");
         db.execute("CREATE TABLE rooms(id BIGINT, status VARCHAR(20), closed_at TIMESTAMP)");
         db.execute("INSERT INTO rooms VALUES (7,'WAITING',NULL)");
-        db.execute("CREATE TABLE room_members(room_id BIGINT, user_id BIGINT, seat_no INT, is_host BOOLEAN, is_ready BOOLEAN)");
-        db.execute("INSERT INTO room_members VALUES (7,1,1,true,false),(7,2,2,false,false)");
+        db.execute("CREATE TABLE room_members(id BIGINT AUTO_INCREMENT PRIMARY KEY, room_id BIGINT, user_id BIGINT, seat_no INT, is_host BOOLEAN, is_ready BOOLEAN)");
+        db.execute("INSERT INTO room_members(room_id,user_id,seat_no,is_host,is_ready) VALUES (7,1,1,true,false),(7,2,2,false,false)");
     }
 
     private class Peer implements WebSocket.Listener, AutoCloseable {
@@ -62,9 +63,13 @@ class RoomWebSocketTest {
         }
 
         Peer(String token) {
+            this(token, "0,0");
+        }
+
+        Peer(String token, String heartbeat) {
             socket = HttpClient.newHttpClient().newWebSocketBuilder().subprotocols("v12.stomp")
                     .buildAsync(URI.create("ws://localhost:" + port + "/ws"), this).join();
-            send("CONNECT\naccept-version:1.2\nhost:localhost\nAuthorization:Bearer " + token);
+            send("CONNECT\naccept-version:1.2\nhost:localhost\nheart-beat:" + heartbeat + "\nAuthorization:Bearer " + token);
         }
 
         void send(String frame) {
@@ -117,6 +122,76 @@ class RoomWebSocketTest {
 
     private Peer member(long id) {
         return new Peer(tokens.createAccessToken(id, "USER"));
+    }
+
+    private void waitingRoom(int roomId) {
+        db.update("INSERT INTO users VALUES (?, 'owner'), (?, 'second')", roomId, roomId + 1);
+        db.update("INSERT INTO rooms VALUES (?, 'WAITING', NULL)", roomId);
+        db.update("""
+                INSERT INTO room_members(room_id,user_id,seat_no,is_host,is_ready)
+                VALUES (?,?,1,true,true),(?,?,2,false,true)
+                """, roomId, roomId, roomId, roomId + 1);
+    }
+
+    private Peer connected(int roomId, int userId, int expected) throws Exception {
+        Peer peer = member(userId);
+        peer.subscribe("/topic/rooms/" + roomId);
+        await().atMost(Duration.ofSeconds(3)).until(() -> users.findSubscriptions(s ->
+                s.getDestination().equals("/topic/rooms/" + roomId)).size() == expected);
+        return peer;
+    }
+
+    private int count(int roomId) {
+        return db.queryForObject("SELECT COUNT(*) FROM room_members WHERE room_id=?", Integer.class, roomId);
+    }
+
+    @Test
+    void lastHostTabTransfersOwnershipThenLastGuestClosesRoom() throws Exception {
+        waitingRoom(20);
+        try (var guest = connected(20, 21, 1); var host = connected(20, 20, 2)) {
+            connected(20, 20, 3).close();
+            await().during(Duration.ofMillis(1200)).atMost(Duration.ofSeconds(3)).until(() -> count(20) == 2);
+            host.close();
+            assertTrue(guest.next().contains("ROOM_CHANGED"));
+            assertEquals(1, count(20));
+            assertTrue(db.queryForObject("SELECT is_host AND NOT is_ready FROM room_members WHERE user_id=21", Boolean.class));
+        }
+        await().atMost(Duration.ofSeconds(4)).until(() -> count(20) == 0);
+        assertEquals("CLOSED", db.queryForObject("SELECT status FROM rooms WHERE id=20", String.class));
+    }
+
+    @Test
+    void missedHeartbeatsRemoveSilentGuest() throws Exception {
+        waitingRoom(50);
+        try (var silent = new Peer(tokens.createAccessToken(51L, "USER"), "150,0")) {
+            silent.subscribe("/topic/rooms/50");
+            await().atMost(Duration.ofSeconds(5)).until(() -> count(50) == 1);
+            assertTrue(db.queryForObject("SELECT is_host AND NOT is_ready FROM room_members WHERE user_id=50", Boolean.class));
+        }
+    }
+
+    @Test
+    void reconnectAfterLastDisconnectRequiresNewJoin() throws Exception {
+        waitingRoom(30);
+        connected(30, 31, 1).close();
+        await().atMost(Duration.ofSeconds(3)).until(() -> count(30) == 1);
+        try (var replacement = member(31)) {
+            replacement.subscribe("/topic/rooms/30");
+            replacement.expectDenied();
+        }
+    }
+
+    @Test
+    void oldDisconnectCannotRemoveNewMembershipOrPlayingMember() {
+        waitingRoom(40);
+        long id = db.queryForObject("SELECT id FROM room_members WHERE user_id=41", Long.class);
+        rooms.leaveRoom(41, 40);
+        db.update("INSERT INTO room_members(room_id,user_id,seat_no,is_host,is_ready) VALUES (40,41,2,false,false)");
+        rooms.leaveIfDisconnected(41, 40, id);
+        assertEquals(2, count(40));
+        db.update("UPDATE rooms SET status='PLAYING' WHERE id=40");
+        rooms.leaveIfDisconnected(41, 40, db.queryForObject("SELECT id FROM room_members WHERE user_id=41", Long.class));
+        assertEquals(2, count(40));
     }
 
     @Test
