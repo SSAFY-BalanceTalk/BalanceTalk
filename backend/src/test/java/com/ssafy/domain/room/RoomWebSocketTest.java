@@ -31,7 +31,6 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.security.oauth2.client.registration.google.client-secret=test",
         "jwt.secret=room-events-integration-test-only-123456789",
         "app.room.heartbeat-ms=150",
-        "app.room.disconnect-grace=900ms",
         "app.frontend-url=http://localhost:5173"
 })
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -172,20 +171,18 @@ class RoomWebSocketTest {
     }
 
     @Test
-    void refreshCancelsPendingDeparture() throws Exception {
+    void reconnectAfterLastDisconnectRequiresNewJoin() throws Exception {
         waitingRoom(30);
         connected(30, 31, 1).close();
-        await().until(() -> users.getUser("31") == null);
-        try (var replacement = connected(30, 31, 1)) {
-            await().during(Duration.ofMillis(1200)).atMost(Duration.ofSeconds(3)).until(() -> count(30) == 2);
-            rooms.updateReady(31, 30, false);
-            assertTrue(replacement.next().contains("ROOM_CHANGED"));
+        await().atMost(Duration.ofSeconds(3)).until(() -> count(30) == 1);
+        try (var replacement = member(31)) {
+            replacement.subscribe("/topic/rooms/30");
+            replacement.expectDenied();
         }
-        await().atMost(Duration.ofSeconds(4)).until(() -> count(30) == 1);
     }
 
     @Test
-    void oldTimeoutCannotRemoveNewMembershipOrPlayingMember() {
+    void oldDisconnectCannotRemoveNewMembershipOrPlayingMember() {
         waitingRoom(40);
         long id = db.queryForObject("SELECT id FROM room_members WHERE user_id=41", Long.class);
         rooms.leaveRoom(41, 40);

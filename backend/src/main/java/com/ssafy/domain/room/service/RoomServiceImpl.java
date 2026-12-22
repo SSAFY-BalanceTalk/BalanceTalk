@@ -132,7 +132,7 @@ public class RoomServiceImpl implements RoomService {
                 || !"WAITING".equals(roomMapper.lockActiveRoomStatus(roomId))) {
             return;
         }
-        // 퇴장 후 같은 방에 다시 입장했다면 이전 세션의 예약 작업을 무시한다.
+        // 퇴장 후 같은 방에 다시 입장했다면 이전 세션의 종료 이벤트을 무시한다.
         if (!Long.valueOf(membershipId).equals(memberMapper.findMembershipId(roomId, userId))) {
             return;
         }
