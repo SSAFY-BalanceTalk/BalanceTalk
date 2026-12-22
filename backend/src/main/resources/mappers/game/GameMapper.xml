@@ -62,6 +62,13 @@
     <update id="advance">
         UPDATE games SET stage = #{stage}, status = #{status}, stage_ends_at = #{end} WHERE id = #{id}
     </update>
+    <select id="lockLatestForPlayer" resultType="com.ssafy.domain.game.mapper.GameMapper$ExitGame">
+        SELECT g.id, g.status FROM games g
+        WHERE g.room_id = #{roomId}
+          AND g.id = (SELECT MAX(latest.id) FROM games latest WHERE latest.room_id = #{roomId})
+          AND EXISTS (SELECT 1 FROM game_players p WHERE p.game_id = g.id AND p.user_id = #{userId})
+        FOR UPDATE
+    </select>
     <update id="cancel">
         UPDATE games SET status = 'CANCELLED'
         WHERE id = #{id} AND room_id = #{roomId} AND status IN ('PLAYING','JUDGING')
