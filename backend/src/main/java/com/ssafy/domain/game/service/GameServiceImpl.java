@@ -101,6 +101,16 @@ public class GameServiceImpl implements GameService {
         events.publishEvent(new RoomChanged(roomId, false));
     }
 
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void completeArguments(long roomId, long gameId, GameStage stage) {
+        var timer = games.timer(roomId);
+        if (timer == null || timer.gameId() != gameId || timer.stage() != stage) {
+            throw new ResponseStatusException(CONFLICT);
+        }
+        advance(timer, timer.expired() ? timer.endsAt() : timer.serverTime());
+    }
+
     private void advance(StageTimer timer, Instant boundary) {
         // 서버 중단 중 여러 단계가 끝났다면 현재 유효한 단계까지 한 번에 복구한다.
         GameStage stage = timer.stage();

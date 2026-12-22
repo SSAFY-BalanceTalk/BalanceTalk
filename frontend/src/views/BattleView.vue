@@ -185,23 +185,23 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 
             <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideA }}</p>
 
-            <div v-if="currentPhase >= 2 && openingArguments.sideA" class="space-y-1 border-t border-tide-200 pt-3">
+            <div v-if="currentPhase >= 2 && (!isPractice || openingArguments.sideA)" class="space-y-1 border-t border-tide-200 pt-3">
                 <p class="text-[10px] font-black tracking-wide text-tide-700">📌 핵심 근거</p>
                 <p class="rounded-lg border border-tide-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    "{{ openingArguments.sideA }}"
+                    <span class="whitespace-pre-wrap break-words">{{ openingArguments.sideA || '미제출' }}</span>
                 </p>
             </div>
 
             <AiSummary v-if="currentPhase >= 3 && summaryStatus !== 'idle'" :status="summaryStatus" :text="aiMidSummary?.sideASummary" class="border-t border-tide-200 pt-3" @retry="requestSummary" />
 
-            <div v-if="currentPhase === 3 && closingArguments.sideA" class="space-y-1 border-t border-tide-200 pt-3">
+            <div v-if="currentPhase === 4 || (isPractice && currentPhase === 3 && closingArguments.sideA)" class="space-y-1 border-t border-tide-200 pt-3">
                 <p class="text-[10px] font-black tracking-wide text-forest-700">🏁 최후 변론</p>
                 <p class="rounded-lg border border-tide-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    "{{ closingArguments.sideA }}"
+                    <span class="whitespace-pre-wrap break-words">{{ closingArguments.sideA || '미제출' }}</span>
                 </p>
             </div>
 
-            <div v-else-if="currentPhase === 1" class="border-t border-tide-200 pt-2.5">
+            <div v-else-if="isPractice && currentPhase === 1" class="border-t border-tide-200 pt-2.5">
                 <p class="text-[11px] font-bold text-tide-700/80">
                     {{ openingArguments.sideA ? '✓ 등록 완료' : '근거는 1회만 작성할 수 있어요' }}
                 </p>
@@ -215,6 +215,28 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                     <span class="rounded-full border border-beige-200 bg-beige-50/95 px-3.5 py-1.5 text-xs font-bold text-beige-800 shadow-xs backdrop-blur">
                         {{ phaseGuideText }}
                     </span>
+                </div>
+
+                <div v-if="!isPractice && (currentPhase === 1 || currentPhase === 3)"
+                     class="mt-6 space-y-4 text-sm">
+                    <p class="text-center font-bold text-olive-700" aria-live="polite">
+                        {{ currentRoom.game.opponentSubmitted ? '상대방이 제출했어요.' : '상대방이 작성 중이에요.' }}
+                    </p>
+                    <div v-if="currentRoom.game.myArgument" class="rounded-xl bg-white p-4">
+                        <p class="mb-2 font-bold">내 변론 · 제출 완료</p>
+                        <p class="whitespace-pre-wrap break-words">{{ currentRoom.game.myArgument }}</p>
+                    </div>
+                    <form v-else @submit.prevent="lobby.submitArgument(chatInput.trim())" class="space-y-2">
+                        <textarea v-model="chatInput" rows="6" maxlength="500" :disabled="lobby.busy || !phaseTimeLeft"
+                                  :placeholder="phaseInputPlaceholder" :aria-label="phaseInputPlaceholder"
+                                  class="w-full rounded-xl border border-beige-300 bg-white p-3"></textarea>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-beige-600">{{ chatInput.length }} / 500자 · 제출 후 수정 불가</span>
+                            <button type="submit" class="btn btn-md btn-primary"
+                                    :disabled="lobby.busy || !phaseTimeLeft || !chatInput.trim()">제출</button>
+                        </div>
+                    </form>
+                    <p class="text-center text-xs text-beige-600">두 사람이 모두 제출하면 바로 공개됩니다. 시간이 끝나거나 단계를 건너뛰면 제출된 내용만 공개됩니다.</p>
                 </div>
 
                 <div
@@ -254,10 +276,10 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
                     class="btn btn-sm">{{ side }}측</button>
             </div>
 
-            <p v-if="!isPractice" class="text-center text-sm text-beige-600">
-                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' : currentPhase === 2 ? '실시간 채팅은 준비 중이에요.' : '실시간 변론 제출은 준비 중이에요.' }}
+            <p v-if="!isPractice && (currentPhase === 2 || currentPhase === 4)" class="text-center text-sm text-beige-600">
+                {{ currentPhase === 4 ? 'AI 판정 연동은 준비 중이에요.' : '실시간 채팅은 준비 중이에요.' }}
             </p>
-            <form v-else
+            <form v-if="isPractice"
                 @submit.prevent="sendChatMessage"
                 :class="isInputLocked ? 'opacity-70' : 'focus-within:border-olive-600 focus-within:ring-4 focus-within:ring-olive-600/10'"
                 class="flex items-center gap-2 rounded-2xl border border-beige-300 bg-white/80 p-1.5 pl-4 shadow-card transition">
@@ -290,22 +312,22 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
 
             <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideB }}</p>
 
-            <div v-if="currentPhase >= 2 && openingArguments.sideB" class="space-y-1 border-t border-clay-200 pt-3">
+            <div v-if="currentPhase >= 2 && (!isPractice || openingArguments.sideB)" class="space-y-1 border-t border-clay-200 pt-3">
                 <p class="text-[10px] font-black tracking-wide text-clay-700">📌 핵심 근거</p>
                 <p class="rounded-lg border border-clay-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    "{{ openingArguments.sideB }}"
+                    <span class="whitespace-pre-wrap break-words">{{ openingArguments.sideB || '미제출' }}</span>
                 </p>
             </div>
 
             <AiSummary v-if="currentPhase >= 3 && summaryStatus !== 'idle'" :status="summaryStatus" :text="aiMidSummary?.sideBSummary" class="border-t border-clay-200 pt-3" @retry="requestSummary" />
 
-            <div v-if="currentPhase === 3 && closingArguments.sideB" class="space-y-1 border-t border-clay-200 pt-3">
+            <div v-if="currentPhase === 4 || (isPractice && currentPhase === 3 && closingArguments.sideB)" class="space-y-1 border-t border-clay-200 pt-3">
                 <p class="text-[10px] font-black tracking-wide text-forest-700">🏁 최후 변론</p>
                 <p class="rounded-lg border border-clay-100 bg-white/80 p-2.5 text-xs font-medium leading-relaxed text-beige-900">
-                    "{{ closingArguments.sideB }}"
+                    <span class="whitespace-pre-wrap break-words">{{ closingArguments.sideB || '미제출' }}</span>
                 </p>
             </div>
-            <div v-else-if="currentPhase === 1" class="border-t border-clay-200 pt-2.5">
+            <div v-else-if="isPractice && currentPhase === 1" class="border-t border-clay-200 pt-2.5">
                 <p class="flex items-center gap-1.5 text-[11px] font-bold text-clay-700/80">
                     <span v-if="!openingArguments.sideB" class="h-1.5 w-1.5 animate-pulse rounded-full bg-clay-500"></span>
                     {{ openingArguments.sideB ? '✓ 작성 완료' : '작성 중...' }}
