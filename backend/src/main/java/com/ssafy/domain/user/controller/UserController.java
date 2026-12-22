@@ -2,6 +2,7 @@ package com.ssafy.domain.user.controller;
 
 import com.ssafy.domain.user.dto.UserNicknameRequest;
 import com.ssafy.domain.user.dto.UserResponse;
+import com.ssafy.domain.user.dto.UserStatsResponse;
 import com.ssafy.domain.user.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,11 @@ public class UserController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal long id){
         return userService.getMe(id);
+    }
+
+    @GetMapping("/me/stats")
+    public UserStatsResponse myStats(@AuthenticationPrincipal long id){
+        return userService.getMyStats(id);
     }
 
     @PatchMapping("/me/nickname")

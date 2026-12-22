@@ -10,6 +10,15 @@
         WHERE id = #{id} AND status = 'ACTIVE'
     </select>
 
+    <select id="getUserStats" resultType="com.ssafy.domain.user.dto.UserStatsResponse">
+        SELECT COUNT(*) AS game_count,
+               COALESCE(SUM(CASE WHEN j.winner_user_id = gp.user_id THEN 1 ELSE 0 END), 0) AS win_count,
+               ROUND(AVG(CASE gp.side WHEN 'A' THEN j.score_a ELSE j.score_b END), 1) AS average_score
+        FROM game_players gp
+        JOIN judgments j ON j.game_id = gp.game_id AND j.status = 'COMPLETED'
+        WHERE gp.user_id = #{id}
+    </select>
+
     <select id="getUserByProvider" resultType="com.ssafy.domain.user.model.User">
         SELECT id, provider, provider_id, email, nickname,
         profile_image_url, role, status, created_at, updated_at, deleted_at

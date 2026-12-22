@@ -1,6 +1,7 @@
 package com.ssafy.domain.user.service;
 
 import com.ssafy.domain.user.dto.UserResponse;
+import com.ssafy.domain.user.dto.UserStatsResponse;
 import com.ssafy.domain.user.mapper.UserMapper;
 import com.ssafy.domain.user.model.User;
 import com.ssafy.global.exception.BusinessException;
@@ -54,5 +55,10 @@ public class UserServiceImpl implements UserService {
         User user = userMapper.getUserById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), user.isNicknameConfigured());
+    }
+
+    @Override
+    public UserStatsResponse getMyStats(long id) {
+        return userMapper.getUserStats(id);
     }
 }
