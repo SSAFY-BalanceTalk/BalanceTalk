@@ -25,6 +25,8 @@ public interface RoomMemberMapper {
 
     String findNickname(@Param("userId") long userId);
 
+    boolean isMember(@Param("roomId") long roomId, @Param("userId") long userId);
+
     boolean isInAnyRoom(@Param("userId") long userId);
 
     void insert(@Param("roomId") long roomId, @Param("userId") long userId,

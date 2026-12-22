@@ -6,6 +6,7 @@ import ClaimArt from '../components/ClaimArt.vue'
 import ReadyRoom from '../components/ReadyRoom.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useBattleStore } from '../stores/battle.js'
+import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
 
 const props = defineProps({ id: { type: String, required: true } })
@@ -22,8 +23,7 @@ const {
 const { setPhase, sendChatMessage, finishBattleAndJudge } = battle
 const { getCategoryLabel } = lobby
 
-// 실시간 구독 전까지 서버의 대기방 상태를 주기적으로 반영한다.
-const timer = setInterval(async () => {
+useRoomEvents(`/topic/rooms/${props.id}`, async () => {
   try {
     await lobby.refresh()
     if (!lobby.active || lobby.active.id !== props.id) router.replace({ name: 'lobby' })
@@ -41,7 +41,6 @@ onBeforeRouteLeave(async () => {
   return lobby.leave()
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
   battle.stop()
 })
 

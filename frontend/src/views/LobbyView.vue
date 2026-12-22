@@ -1,8 +1,9 @@
 <script setup>
-import { computed, watch, ref, onUnmounted } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
+import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
 
@@ -38,9 +39,7 @@ const refresh = async () => {
     failed.value = true
   }
 }
-watch(() => auth.isLoggedIn, refresh, { immediate: true })
-const timer = setInterval(refresh, 5000)
-onUnmounted(() => clearInterval(timer))
+useRoomEvents('/topic/lobby', refresh, 5000)
 </script>
 
 <template>
