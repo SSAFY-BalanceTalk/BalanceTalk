@@ -22,6 +22,11 @@ export const useBattleStore = defineStore('battle', () => {
   const isPractice = computed(() => !!practiceRoom.value)
   const currentRoom = computed(() => practiceRoom.value ?? lobby.active)
   const battleTopic = ref({ id: '', sideA: '', sideB: '' })
+  // 입장별 카드 이미지. 미리 받아 둔 주제 목록에서 찾고, 없으면 ClaimArt가 자동 그림을 보여 줍니다.
+  const topicImages = computed(() => {
+    const topic = Object.values(lobby.topics).flat().find(t => t.id === battleTopic.value.id)
+    return { A: topic?.sideAImageUrl, B: topic?.sideBImageUrl }
+  })
   const phaseDurations = computed(() => {
     const cfg = currentRoom.value?.phaseConfig ?? { step1: 60, step2: 180, step3: 60 }
     return { ...cfg, total: cfg.step1 + cfg.step2 + cfg.step3 }
@@ -324,7 +329,7 @@ export const useBattleStore = defineStore('battle', () => {
   }
 
   return {
-    currentRoom, isPractice, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
+    currentRoom, isPractice, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
     mySide, hasSubmittedOpening, hasSubmittedClosing, openingArguments, closingArguments,
     aiMidSummary, summaryStatus, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,

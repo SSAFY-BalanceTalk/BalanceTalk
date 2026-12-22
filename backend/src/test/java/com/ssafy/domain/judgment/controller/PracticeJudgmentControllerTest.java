@@ -38,7 +38,7 @@ class PracticeJudgmentControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(topicService.getTopic(1L)).thenReturn(new TopicResponse(1L, 1L, "어느 계절?", null, "여름", "겨울"));
+        when(topicService.getTopic(1L)).thenReturn(new TopicResponse(1L, 1L, "어느 계절?", null, "여름", "겨울", null, null));
     }
 
     @Test

@@ -18,7 +18,7 @@ const battle = useBattleStore()
 const lobby = useLobbyStore()
 const { currentUser } = storeToRefs(useAuthStore())
 const {
-  currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, formattedTimer,
+  currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, formattedTimer,
   phaseGuideText, phaseInputPlaceholder, submitButtonLabel, isInputLocked,
   openingArguments, closingArguments, aiMidSummary, summaryStatus, chatInput, chatMessages, opponentName, stage,
   isPractice, mySide, inputMaxLength,
@@ -188,7 +188,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
             </div>
 
             <div class="aspect-square w-full overflow-hidden rounded-xl border border-tide-200 bg-white">
-                <ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" />
+                <ClaimArt :text="battleTopic.sideA" :category="currentRoom.category" side="A" :image-url="topicImages.A" />
             </div>
 
             <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideA }}</p>
@@ -317,7 +317,7 @@ const isHurry = computed(() => phaseTimeLeft.value <= 10)
             </div>
 
             <div class="aspect-square w-full overflow-hidden rounded-xl border border-clay-200 bg-white">
-                <ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" />
+                <ClaimArt :text="battleTopic.sideB" :category="currentRoom.category" side="B" :image-url="topicImages.B" />
             </div>
 
             <p class="text-sm font-extrabold leading-snug text-beige-900 sm:text-base">{{ battleTopic.sideB }}</p>
