@@ -177,6 +177,17 @@ class GameStartTest extends RoomApiTestSupport {
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM arguments", Integer.class));
     }
 
+    @Test
+    void completedGameSurvivesFirstParticipantLeaving() {
+        gameService.start(1, 1);
+        db.execute("UPDATE games SET status='FINISHED', stage='CLOSING'");
+        gameService.leave(1, 1, 1);
+        assertEquals("FINISHED", gameService.current(1, 6).status());
+        gameService.leave(1, 1, 6);
+        assertEquals("CLOSED", db.queryForObject("SELECT status FROM rooms WHERE id=1", String.class));
+        assertEquals("FINISHED", db.queryForObject("SELECT status FROM games", String.class));
+    }
+
     private void expireStage() {
         db.execute("UPDATE games SET stage_ends_at = CURRENT_TIMESTAMP");
         scheduler.tick();

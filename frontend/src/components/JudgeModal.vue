@@ -12,7 +12,7 @@ const {
 } = storeToRefs(battle)
 
 const goLobby = () => {
-  battle.closeJudgeModal()
+  if (isPractice.value) battle.closeJudgeModal()
   router.push({ name: 'lobby' })
 }
 
@@ -138,14 +138,14 @@ const keyMoment = computed(() => {
                 </div>
 
                 <!-- 카드 -->
-                <div v-if="!isPractice" class="flex items-center gap-3.5 rounded-2xl border border-olive-600/30 bg-olive-50 p-3">
+                <div v-if="!isPractice && judgeResult.winnerSide === battle.mySide" class="flex items-center gap-3.5 rounded-2xl border border-olive-600/30 bg-olive-50 p-3">
                     <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-olive-600/20"><ClaimArt :text="winnerClaim" :category="currentRoom?.category" /></div>
                     <div class="min-w-0 flex-1">
                         <span class="badge mb-1 bg-olive-600 text-white">✨ 승자 카드 획득</span>
                         <p class="truncate text-sm font-extrabold text-beige-900">{{ winnerClaim }}</p>
                     </div>
                 </div>
-                <p v-else class="text-center text-xs text-beige-600">연습 판정은 저장되지 않고 카드도 주지 않아요.</p>
+                <p v-else-if="isPractice" class="text-center text-xs text-beige-600">연습 판정은 저장되지 않고 카드도 주지 않아요.</p>
 
                 <div class="flex gap-2">
                     <button v-if="isPractice" @click="battle.requestJudgment()" class="btn btn-lg btn-outline flex-1 rounded-xl">다시 판정</button>
@@ -161,7 +161,7 @@ const keyMoment = computed(() => {
             <p class="mt-1 text-sm text-beige-600">{{ judgeErrorMessage }}</p>
             <div class="mt-6 flex gap-2">
                 <button @click="goLobby" class="btn btn-lg btn-outline flex-1 rounded-xl">로비로</button>
-                <button @click="battle.requestJudgment()" class="btn btn-lg btn-primary flex-1 rounded-xl">다시 시도</button>
+                <button v-if="isPractice" @click="battle.requestJudgment()" class="btn btn-lg btn-primary flex-1 rounded-xl">다시 시도</button>
             </div>
         </div>
 
@@ -175,6 +175,7 @@ const keyMoment = computed(() => {
             <h3 class="mt-5 text-lg font-black text-beige-900">AI 심판이 판정하고 있어요</h3>
             <p class="mt-1 text-sm text-beige-600" aria-live="polite">{{ waitingText }}</p>
             <p class="mt-3 text-xs font-bold tabular-nums text-beige-500">{{ waitedSeconds }}초</p>
+            <button v-if="!isPractice" @click="goLobby" class="btn btn-md btn-outline mt-5">나가기</button>
         </div>
     </div>
 </div>
