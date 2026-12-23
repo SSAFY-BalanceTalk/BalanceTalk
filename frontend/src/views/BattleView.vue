@@ -13,6 +13,7 @@ import { useBattleStore } from '../stores/battle.js'
 import { useGameChat } from '../api/gameChat.js'
 import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
+import { focusWhenReady } from '../utils/focusWhenReady.js'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -28,6 +29,8 @@ const { getCategoryLabel } = lobby
 const chat = useGameChat(battle)
 const chatLocked = computed(() =>
   !chat.connected.value || chat.sending.value || !phaseTimeLeft.value)
+const messageInput = ref(null)
+focusWhenReady(messageInput, () => !phaseTimeLeft.value)
 
 watch(() => lobby.active?.game, game => {
   if (lobby.active?.id === props.id) battle.syncGame(game)
@@ -188,6 +191,7 @@ const skipText = computed(() => {
                     <div v-if="isRecallOpen" id="my-opening" class="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-tide-800 p-3 text-sm leading-relaxed text-white [overflow-wrap:anywhere] lg:hidden">{{ openingArguments['side' + mySide] || '제출한 핵심 근거가 없어요.' }}</div>
                     <div class="flex gap-2">
                         <input
+                            ref="messageInput"
                             v-model="chatInput"
                             type="text"
                             aria-label="메시지"
