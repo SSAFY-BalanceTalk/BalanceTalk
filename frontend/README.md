@@ -18,8 +18,8 @@ npm run dev
 | 경로 | 역할 |
 | --- | --- |
 | `src/App.vue` | 헤더, 라우터 화면, 모달 구성 |
-| `src/router/index.js` | 화면 주소: `/` 로비, `/room/:id` 배틀룸, `/me` 내 정보(로그인 필요) |
-| `src/views/` | 대전 로비, 배틀룸, 내 정보·카드도감 |
+| `src/router/index.js` | 화면 주소: `/` 로비, `/room/:id` 배틀룸, `/me` 내 정보, `/topics/suggest` 주제 제안(로그인 필요), `/admin/topics` 주제 관리(관리자만) |
+| `src/views/` | 대전 로비, 배틀룸, 내 정보·카드도감, 주제 제안, 주제 관리 |
 | `src/components/` | 상단 메뉴, 로그인·방 생성·판정·카드 모달, 토스트, 카드 아트(`ClaimArt`) |
 | `src/stores/` | Pinia 스토어: `auth` 로그인, `lobby` 카테고리·주제·방, `battle` 배틀 진행, `cards` 카드도감, `ui` 모달·토스트 |
 | `src/utils/claimArt.js` | 주장 문장으로 카드 그림을 정하는 로직 |

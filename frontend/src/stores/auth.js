@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useUiStore } from './ui.js'
 import { API_BASE_URL, TOKEN_KEY, revokeSession, setUnauthorizedHandler } from '../api/http.js'
 import { fetchMe, updateNickname } from '../api/user.js'
@@ -7,13 +7,15 @@ import { fetchMe, updateNickname } from '../api/user.js'
 export const GUEST_NICKNAME = '논리도전자'
 const REDIRECT_KEY = 'loginRedirect'
 
-const emptyUser = () => ({ id: null, nickname: GUEST_NICKNAME, email: '', nicknameConfigured: false })
+const emptyUser = () => ({ id: null, nickname: GUEST_NICKNAME, email: '', nicknameConfigured: false, role: 'USER' })
 
 // 로그인 상태: 구글 로그인 후 백엔드가 준 JWT를 localStorage에 보관합니다.
 export const useAuthStore = defineStore('auth', () => {
   const ui = useUiStore()
   const isLoggedIn = ref(!!localStorage.getItem(TOKEN_KEY)) // 새로고침해도 로그인 유지
   const currentUser = ref(emptyUser())
+  // 메뉴를 보여 줄지 정할 때만 씁니다. 실제 권한은 서버가 확인합니다.
+  const isAdmin = computed(() => currentUser.value.role === 'ADMIN')
 
   const applyMe = (me) => {
     currentUser.value = {
@@ -21,6 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
       nickname: me.nickname ?? '',
       email: me.email,
       nicknameConfigured: me.nicknameConfigured,
+      role: me.role,
     }
   }
 
@@ -87,5 +90,5 @@ export const useAuthStore = defineStore('auth', () => {
     ui.openAuthModal('login')
   })
 
-  return { isLoggedIn, currentUser, loginWithGoogle, completeLogin, loadMe, saveNickname, requireLogin, logout }
+  return { isLoggedIn, currentUser, isAdmin, loginWithGoogle, completeLogin, loadMe, saveNickname, requireLogin, logout }
 })

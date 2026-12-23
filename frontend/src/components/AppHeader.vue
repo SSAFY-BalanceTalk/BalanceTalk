@@ -10,7 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
-const { isLoggedIn, currentUser } = storeToRefs(auth)
+const { isLoggedIn, currentUser, isAdmin } = storeToRefs(auth)
 const { isMobileMenuOpen } = storeToRefs(ui)
 const { collectedCards } = storeToRefs(useCardStore())
 const { openAuthModal } = ui
@@ -20,6 +20,8 @@ const activeTab = computed(() => route.name)
 const navItems = computed(() => [
   { id: 'lobby', label: '대전 로비', show: true },
   { id: 'records', label: '내 정보 · 카드도감', show: isLoggedIn.value, count: collectedCards.value.length },
+  { id: 'suggestTopic', label: '주제 제안', show: isLoggedIn.value && !isAdmin.value },
+  { id: 'adminTopics', label: '주제 관리', show: isAdmin.value },
 ].filter((item) => item.show))
 
 const goTo = (name) => {

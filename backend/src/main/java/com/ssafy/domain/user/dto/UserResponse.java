@@ -4,6 +4,7 @@ public record UserResponse(
         Long userId,
         String email,
         String nickname,
-        boolean nicknameConfigured
+        boolean nicknameConfigured,
+        String role // USER / ADMIN
 ) {
 }

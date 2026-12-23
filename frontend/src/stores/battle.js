@@ -110,7 +110,12 @@ export const useBattleStore = defineStore('battle', () => {
       reset()
       return
     }
-    if (stage.value === 'waiting') reset()
+    if (stage.value === 'waiting') {
+      reset()
+      // 접속한 뒤에 추가된 주제면 목록을 다시 받아 카드 이미지를 찾습니다.
+      const isKnown = Object.values(lobby.topics).flat().some(t => t.id === game.topicId)
+      if (lobby.isTopicsLoaded && !isKnown) lobby.loadTopicCatalog()
+    }
     if (battleTopic.value.stage !== game.stage || game.myArgument || game.status !== 'PLAYING') {
       chatInput.value = ''
     }

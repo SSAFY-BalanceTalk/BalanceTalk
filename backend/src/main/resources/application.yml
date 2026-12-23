@@ -2,9 +2,15 @@ app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   # HTTPS로 배포할 때는 true로 켠다. 로컬 HTTP에서는 false여야 쿠키가 저장된다.
   cookie-secure: ${COOKIE_SECURE:false}
+  # 관리자와 사용자가 올린 이미지를 저장하는 폴더. 다시 배포해도 지워지지 않는 곳이어야 한다.
+  upload-dir: ${UPLOAD_DIR:uploads}
 spring:
   application:
     name: backend
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 11MB
   config:
     import:
       - optional:file:.env[.properties]

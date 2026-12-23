@@ -1,6 +1,6 @@
 -- BalanceTalk 목데이터
 -- all-create.sql로 만든 빈 DB에 한 번 실행합니다. id를 직접 지정하므로 데이터가 이미 있으면 1062 오류가 납니다.
--- 이미지 파일은 frontend/public/cards/에 있어야 합니다.
+-- 이미지 파일은 backend/src/main/resources/images/cards/에 있습니다.
 -- 회원, 방, 경기는 화면 확인용 가짜 데이터입니다. 목 회원으로는 로그인할 수 없습니다.
 
 SET NAMES utf8mb4;

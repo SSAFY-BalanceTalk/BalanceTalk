@@ -77,6 +77,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case 403 -> "권한이 없습니다.";
             case 404 -> "요청한 대상을 찾을 수 없습니다.";
             case 409 -> "지금은 처리할 수 없는 요청입니다.";
+            case 413 -> "이미지 용량이 너무 큽니다. 한 장에 5MB까지 올릴 수 있습니다.";
             default -> status.is5xxServerError()
                     ? "서버에서 문제가 생겼습니다. 잠시 후 다시 시도해 주세요."
                     : "요청을 처리할 수 없습니다.";

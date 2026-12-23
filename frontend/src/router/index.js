@@ -56,6 +56,8 @@ const router = createRouter({
       },
     },
     { path: '/me', name: 'records', component: RecordsView, meta: { requiresAuth: true } },
+    { path: '/topics/suggest', name: 'suggestTopic', component: () => import('../views/SuggestTopicView.vue'), meta: { requiresAuth: true } },
+    { path: '/admin/topics', name: 'adminTopics', component: () => import('../views/AdminTopicsView.vue'), meta: { requiresAuth: true, requiresAdmin: true } },
     // 구글 로그인 후 백엔드가 토큰을 붙여 보내는 화면
     { path: '/oauth/callback', name: 'oauthCallback', component: () => import('../views/OAuthCallbackView.vue') },
     // 첫 로그인 시 닉네임 설정
@@ -73,6 +75,10 @@ router.beforeEach(async (to) => {
   if (auth.isLoggedIn && !auth.currentUser.id && to.name !== 'oauthCallback') await auth.loadMe()
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     ui.openAuthModal('login')
+    return { name: 'lobby' }
+  }
+  if (to.meta.requiresAdmin && !auth.isAdmin) {
+    ui.showToast('관리자만 볼 수 있는 화면이에요.')
     return { name: 'lobby' }
   }
   // 닉네임을 아직 안 정했으면 닉네임 화면으로 보냅니다. (서버 오류로 내 정보를 못 불러왔으면 그대로 둡니다)

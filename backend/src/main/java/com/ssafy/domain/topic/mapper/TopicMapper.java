@@ -8,6 +8,7 @@ import java.util.Optional;
 
 @Mapper
 public interface TopicMapper {
+    int createTopic(Topic topic);
     List<Topic> getTopicsByCategoryId(long categoryId);
     Optional<Topic> getTopicById(long id);
     Optional<Topic> getRandomTopicByCategoryId(long categoryId);
