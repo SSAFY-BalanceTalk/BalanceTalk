@@ -81,7 +81,7 @@ class GlobalExceptionHandlerTest {
         expect(nickname("{\"nickname\":\"1234567890123\"}"), 400, "BAD_REQUEST", "닉네임은 2~12자로 입력해 주세요.");
         verifyNoInteractions(users);
 
-        when(users.setNickname(1, "새 이름")).thenReturn(new UserResponse(1L, "a@b.c", "새 이름", true));
+        when(users.setNickname(1, "새 이름")).thenReturn(new UserResponse(1L, "a@b.c", "새 이름", true, "USER"));
         nickname("{\"nickname\":\"  새 이름  \"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value("새 이름"));
     }

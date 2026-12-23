@@ -1,15 +1,16 @@
 import http from './http.js'
+import { toImageUrl } from './image.js'
 
 // 주제 API 응답의 sideALabel/sideBLabel을 화면에서 쓰는 sideA/sideB 이름으로 바꿉니다.
-const toTopic = (t) => ({
+export const toTopic = (t) => ({
   id: t.id,
   categoryId: t.categoryId,
   question: t.question,
   assumptions: t.assumptions,
   sideA: t.sideALabel,
   sideB: t.sideBLabel,
-  sideAImageUrl: t.sideAImageUrl, // 입장별 카드 이미지 (없으면 null)
-  sideBImageUrl: t.sideBImageUrl,
+  sideAImageUrl: toImageUrl(t.sideAImageUrl), // 입장별 카드 이미지 (없으면 null)
+  sideBImageUrl: toImageUrl(t.sideBImageUrl),
 })
 
 // 카테고리 목록: [{ id, name }]

@@ -47,14 +47,14 @@ public class UserServiceImpl implements UserService {
         User user = userMapper.getUserById(id).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         user.updateNickname(nickname);
         userMapper.updateUser(user);
-        return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), true);
+        return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), true, user.getRole());
     }
 
     @Override
     public UserResponse getMe(long id) {
         User user = userMapper.getUserById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), user.isNicknameConfigured());
+        return new UserResponse(user.getId(), user.getEmail(), user.getNickname(), user.isNicknameConfigured(), user.getRole());
     }
 
     @Override

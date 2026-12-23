@@ -274,6 +274,7 @@ MySQL
 | users | 사용자 정보 |
 | categories | 밸런스 게임 카테고리 |
 | topics | 밸런스 게임 주제 |
+| topic_suggestions | 사용자가 제안한 주제와 검토 상태 |
 | rooms | 대기방 정보 |
 | room_members | 대기방 참가자 및 준비 상태 |
 | games | 게임 진행 정보 |

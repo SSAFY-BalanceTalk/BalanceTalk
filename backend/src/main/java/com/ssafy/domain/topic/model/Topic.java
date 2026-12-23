@@ -1,5 +1,6 @@
 package com.ssafy.domain.topic.model;
 
+import com.ssafy.domain.topic.dto.TopicForm;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -19,4 +20,16 @@ public class Topic {
     private String status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    public static Topic of(TopicForm form, String sideAImageUrl, String sideBImageUrl) {
+        Topic topic = new Topic();
+        topic.categoryId = form.categoryId();
+        topic.question = form.question();
+        topic.assumptions = form.assumptions();
+        topic.sideALabel = form.sideALabel();
+        topic.sideBLabel = form.sideBLabel();
+        topic.sideAImageUrl = sideAImageUrl;
+        topic.sideBImageUrl = sideBImageUrl;
+        return topic;
+    }
 }

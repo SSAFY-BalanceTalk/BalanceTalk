@@ -2,6 +2,13 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ssafy.domain.topic.mapper.TopicMapper">
+    <insert id="createTopic" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO topics (category_id, question, assumptions, side_a_label, side_b_label,
+                            side_a_image_url, side_b_image_url)
+        VALUES (#{categoryId}, #{question}, #{assumptions}, #{sideALabel}, #{sideBLabel},
+                #{sideAImageUrl}, #{sideBImageUrl})
+    </insert>
+
     <select id="getTopicsByCategoryId" resultType="com.ssafy.domain.topic.model.Topic">
         SELECT id, category_id, question, assumptions, side_a_label, side_b_label,
         side_a_image_url, side_b_image_url, status, created_at, updated_at

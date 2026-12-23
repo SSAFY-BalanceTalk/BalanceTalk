@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.domain.topic.mapper.TopicSuggestionMapper">
+    <sql id="selectSuggestion">
+        SELECT s.id, s.user_id, u.nickname, s.category_id, s.question, s.assumptions, s.side_a_label, s.side_b_label,
+        s.side_a_image_url, s.side_b_image_url, s.status, s.reject_reason, s.created_at, s.reviewed_at
+        FROM topic_suggestions s
+        JOIN users u ON u.id = s.user_id
+    </sql>
+
+    <insert id="createSuggestion" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO topic_suggestions (user_id, category_id, question, assumptions, side_a_label, side_b_label,
+                                       side_a_image_url, side_b_image_url, status)
+        VALUES (#{userId}, #{categoryId}, #{question}, #{assumptions}, #{sideALabel}, #{sideBLabel},
+                #{sideAImageUrl}, #{sideBImageUrl}, 'PENDING')
+    </insert>
+
+    <select id="getSuggestionsByUserId" resultType="com.ssafy.domain.topic.model.TopicSuggestion">
+        <include refid="selectSuggestion"/>
+        WHERE s.user_id = #{userId}
+        ORDER BY s.id DESC
+    </select>
+
+    <select id="getPendingSuggestions" resultType="com.ssafy.domain.topic.model.TopicSuggestion">
+        <include refid="selectSuggestion"/>
+        WHERE s.status = 'PENDING'
+        ORDER BY s.id
+    </select>
+
+    <select id="getSuggestionById" resultType="com.ssafy.domain.topic.model.TopicSuggestion">
+        <include refid="selectSuggestion"/>
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="countPendingByUserId" resultType="int">
+        SELECT COUNT(*)
+        FROM topic_suggestions
+        WHERE user_id = #{userId} AND status = 'PENDING'
+    </select>
+
+    <update id="review">
+        UPDATE topic_suggestions
+        SET status = #{status}, reject_reason = #{rejectReason}, reviewed_at = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+</mapper>

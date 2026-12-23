@@ -1,4 +1,4 @@
--- BalanceTalk 전체 테이블 생성 (테이블 13개)
+-- BalanceTalk 전체 테이블 생성 (테이블 14개)
 -- 비어 있는 DB에서 한 번 실행합니다. 그다음 all-mock-data.sql을 실행합니다.
 -- 이 파일은 기존 테이블이나 데이터를 지우지 않습니다. 같은 이름의 테이블이 이미 있으면 1050 오류가 납니다.
 --
@@ -231,4 +231,26 @@ CREATE TABLE refresh_tokens
     PRIMARY KEY (id),
     UNIQUE KEY uk_refresh_tokens_hash (token_hash),
     CONSTRAINT fk_refresh_tokens_user FOREIGN KEY (user_id) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+-- 14. 사용자가 제안한 주제 (승인하면 topics로 복사)
+CREATE TABLE topic_suggestions
+(
+    id               BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id          BIGINT       NOT NULL,                   -- 제안한 회원
+    category_id      BIGINT       NOT NULL,
+    question         VARCHAR(100) NOT NULL,
+    assumptions      VARCHAR(500) NULL,
+    side_a_label     VARCHAR(50)  NOT NULL,
+    side_b_label     VARCHAR(50)  NOT NULL,
+    side_a_image_url VARCHAR(255) NULL,
+    side_b_image_url VARCHAR(255) NULL,
+    status           VARCHAR(20)  NOT NULL DEFAULT 'PENDING', -- PENDING / APPROVED / REJECTED
+    reject_reason    VARCHAR(200) NULL,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at      DATETIME     NULL,
+    PRIMARY KEY (id),
+    KEY idx_topic_suggestions_status (status),
+    CONSTRAINT fk_topic_suggestions_user FOREIGN KEY (user_id) REFERENCES users (id),
+    CONSTRAINT fk_topic_suggestions_category FOREIGN KEY (category_id) REFERENCES categories (id)
 ) ENGINE = InnoDB;
