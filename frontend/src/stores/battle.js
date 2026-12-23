@@ -29,7 +29,6 @@ export const useBattleStore = defineStore('battle', () => {
   })
   const currentPhase = ref(1)
   const phaseTimeLeft = ref(20)
-  const timeLeft = ref(170)
   let timer = null
   let revealTimer = null
   const revealElapsed = ref(0) // 연출이 시작된 뒤 지난 시간(ms). 새로고침하면 이 지점부터 이어서 보여 줍니다.
@@ -69,12 +68,6 @@ export const useBattleStore = defineStore('battle', () => {
   const judgeResult = ref(null)
   const judgeErrorMessage = ref('')
   const isJudgeModalOpen = ref(false)
-
-  const formattedTimer = computed(() => {
-    const m = String(Math.floor(timeLeft.value / 60)).padStart(2, '0')
-    const s = String(timeLeft.value % 60).padStart(2, '0')
-    return `${m}:${s}`
-  })
 
   const phaseGuideText = computed(() => {
     if (currentPhase.value === 1) return '1단계 · 핵심 근거 1회 작성'
@@ -166,9 +159,6 @@ export const useBattleStore = defineStore('battle', () => {
         stage.value = 'playing'
       }
       phaseTimeLeft.value = Math.max(0, Math.ceil((end - Math.max(now, revealEnd)) / 1000))
-      timeLeft.value = phaseTimeLeft.value
-        + (currentPhase.value < 2 ? phaseDurations.value.step2 : 0)
-        + (currentPhase.value < 3 ? phaseDurations.value.step3 : 0)
       if (!phaseTimeLeft.value) stop()
     }
     stop()
@@ -195,12 +185,12 @@ export const useBattleStore = defineStore('battle', () => {
   }
 
   return {
-    currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
+    currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft,
     mySide, opponentSide, playerNames, openingArguments, closingArguments,
     aiMidSummary, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,
     stage, revealElapsed, opponentJoined, opponentReady, meReady, isHost,
-    opponentName, formattedTimer, phaseGuideText, phaseInputPlaceholder,
+    opponentName, phaseGuideText, phaseInputPlaceholder,
     syncGame, toggleReady, stop, closeJudgeModal, findStatement,
   }
 })

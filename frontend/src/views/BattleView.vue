@@ -21,7 +21,7 @@ const router = useRouter()
 const battle = useBattleStore()
 const lobby = useLobbyStore()
 const {
-  currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft, formattedTimer,
+  currentRoom, battleTopic, phaseDurations, currentPhase, phaseTimeLeft,
   phaseGuideText, phaseInputPlaceholder, openingArguments, chatInput, stage, mySide,
 } = storeToRefs(battle)
 const { getCategoryLabel } = lobby
@@ -115,35 +115,23 @@ const skipText = computed(() => {
             </div>
             <h2 class="mt-0.5 truncate text-lg font-black tracking-tight text-beige-900 sm:text-xl">{{ currentRoom.title }}</h2>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <span v-if="currentPhase < 4" class="text-xs font-bold text-olive-700" aria-live="polite">{{ skipText }}</span>
-            <div class="flex h-10 items-center gap-2 rounded-full border border-beige-300 bg-white/70 px-4">
-                <span class="text-[11px] font-bold text-beige-600">전체</span>
-                <span class="font-mono text-base font-black tabular-nums text-beige-900">{{ formattedTimer }}</span>
-            </div>
-            <button v-if="currentPhase < 4 && currentRoom.game" :disabled="lobby.busy || phaseTimeLeft === 0" @click="lobby.voteSkip()"
-                    title="두 사람이 동의하면 다음 단계로 넘어가요." class="btn btn-md"
-                    :class="currentRoom.game.opponentSkip && !currentRoom.game.mySkip ? 'btn-primary' : 'btn-outline'">
-                {{ currentRoom.game.mySkip ? '동의 취소' : currentRoom.game.opponentSkip ? '건너뛰기 동의' : '단계 건너뛰기' }}
-            </button>
-            <button @click="router.push({ name: 'lobby' })" class="btn btn-md btn-outline">나가기</button>
-        </div>
+        <span v-if="currentPhase < 4" class="text-xs font-bold text-olive-700" aria-live="polite">{{ skipText }}</span>
     </section>
 
     <!-- 스크롤해도 두 주장과 남은 시간은 상단에 고정돼요 -->
     <div class="sticky top-16 z-30 -mx-4 flex flex-col gap-2 bg-beige-50/95 px-4 py-2 backdrop-blur-md sm:gap-4">
     <ClaimBar />
 
-    <!-- 단계 진행: 휴대폰에서는 지금 단계만 보여요 -->
-    <section :class="currentPhase === 4 ? 'hidden sm:grid' : 'grid'" class="surface gap-1.5 p-1.5 sm:grid-cols-3">
+    <!-- 단계 진행: 휴대폰에서는 지금 단계만 보여요. 건너뛰기는 진행 중인 단계 안에 있어요 -->
+    <section :class="currentPhase === 4 ? 'hidden sm:flex' : 'flex'" class="surface gap-1.5 p-1.5">
         <div
             v-for="step in steps"
             :key="step.no"
             :class="currentPhase === step.no
-                ? [isHurry ? 'bg-alert-600' : 'bg-forest-800', 'text-beige-50 shadow-card']
-                : 'hidden text-beige-700 sm:block'"
-            class="relative overflow-hidden rounded-xl px-4 py-2.5 transition-colors">
-            <div class="flex h-6 items-center gap-2">
+                ? [isHurry ? 'bg-alert-600' : 'bg-forest-800', 'flex-[1.6] text-beige-50 shadow-card']
+                : 'hidden flex-1 text-beige-700 sm:block'"
+            class="relative min-w-0 overflow-hidden rounded-xl px-3 py-2 transition-colors lg:px-4">
+            <div class="flex h-8 items-center gap-2">
                 <span
                     :class="currentPhase === step.no
                         ? [isHurry ? 'text-alert-600' : 'text-forest-800', 'bg-beige-50']
@@ -153,8 +141,13 @@ const skipText = computed(() => {
                     <template v-else>{{ step.no }}</template>
                 </span>
                 <span class="truncate text-sm font-extrabold">{{ step.title }}</span>
-                <span v-if="currentPhase === step.no" :class="isHurry ? 'text-xl' : 'text-sm'" class="ml-auto font-mono font-black tabular-nums">{{ phaseTimeLeft }}s</span>
-                <span v-else class="ml-auto text-xs font-semibold">{{ step.sec }}초</span>
+                <span v-if="currentPhase === step.no" :class="isHurry ? 'text-xl' : 'text-sm'" class="ml-auto shrink-0 font-mono font-black tabular-nums">{{ phaseTimeLeft }}s</span>
+                <span v-else class="ml-auto shrink-0 text-xs font-semibold">{{ step.sec }}초</span>
+                <button v-if="currentPhase === step.no && currentRoom.game" type="button" :disabled="lobby.busy || phaseTimeLeft === 0" @click="lobby.voteSkip()"
+                        title="두 사람이 동의하면 다음 단계로 넘어가요." class="btn btn-sm shrink-0 border border-beige-50/60"
+                        :class="currentRoom.game.opponentSkip && !currentRoom.game.mySkip ? 'bg-beige-50 text-beige-900' : 'text-beige-50 hover:bg-beige-50/15'">
+                    {{ currentRoom.game.mySkip ? '동의 취소' : currentRoom.game.opponentSkip ? '건너뛰기 동의' : '단계 건너뛰기' }}
+                </button>
             </div>
             <!-- 남은 시간 막대 -->
             <div v-if="currentPhase === step.no" class="absolute inset-x-0 bottom-0 h-1 bg-black/30">
