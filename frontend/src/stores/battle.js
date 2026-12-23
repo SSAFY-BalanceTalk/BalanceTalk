@@ -46,6 +46,18 @@ export const useBattleStore = defineStore('battle', () => {
 
   const mySide = ref('A')
   const opponentSide = computed(() => mySide.value === 'A' ? 'B' : 'A')
+  // 경기 상대의 닉네임. 결과를 보는 동안 상대가 나가거나 다른 사람이 들어와도 바뀌지 않게 경기 중에 적어 둡니다.
+  const rivalName = ref('')
+  // 입장별 닉네임. 닉네임은 중복될 수 있어서 둘이 같으면 (나)·(상대)를 붙입니다.
+  const playerNames = computed(() => {
+    const mine = auth.currentUser.nickname
+    const rival = rivalName.value || '상대'
+    const same = mine === rival
+    return {
+      [mySide.value]: same ? `${mine}(나)` : mine,
+      [opponentSide.value]: same ? `${rival}(상대)` : rival,
+    }
+  })
   const openingArguments = ref(emptySides())
   const closingArguments = ref(emptySides())
   const chatInput = ref('')
@@ -115,6 +127,7 @@ export const useBattleStore = defineStore('battle', () => {
     const finished = ['FINISHED', 'JUDGMENT_FAILED'].includes(game.status)
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
+    if (!finished) rivalName.value = opponentName.value || rivalName.value
     const { summary, result } = game.review ?? {}
     if (summary) {
       aiMidSummary.value = { sideASummary: summary.summaryA, sideBSummary: summary.summaryB }
@@ -183,7 +196,7 @@ export const useBattleStore = defineStore('battle', () => {
 
   return {
     currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
-    mySide, opponentSide, openingArguments, closingArguments,
+    mySide, opponentSide, playerNames, openingArguments, closingArguments,
     aiMidSummary, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,
     stage, revealElapsed, opponentJoined, opponentReady, meReady, isHost,
