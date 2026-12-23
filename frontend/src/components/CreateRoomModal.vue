@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { watch } from 'vue'
 import { STEP_OPTIONS, useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
+import TopicSelect from './TopicSelect.vue'
 
 const router = useRouter()
 const lobby = useLobbyStore()
@@ -104,10 +105,7 @@ const stepFields = [
                 </p>
 
                 <template v-else>
-                    <select v-model="newRoomForm.topicId" aria-label="주제 고르기" class="field mt-2 cursor-pointer truncate font-bold">
-                        <option :value="null" disabled>주제를 골라 주세요</option>
-                        <option v-for="topic in getTopicsByCategory(newRoomForm.category)" :key="topic.id" :value="topic.id">{{ topic.sideA }} VS {{ topic.sideB }}</option>
-                    </select>
+                    <TopicSelect v-model="newRoomForm.topicId" :topics="getTopicsByCategory(newRoomForm.category)" class="mt-2" />
                     <p class="mt-2 text-[11px] text-beige-500">고른 주제는 로비에 공개되지 않고, 입장한 사람에게만 보여요.</p>
                 </template>
             </div>
