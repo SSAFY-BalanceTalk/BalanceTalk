@@ -15,7 +15,7 @@ INSERT INTO categories (id, name, display_order) VALUES
     (5, '음식', 5),
     (6, '매운맛', 6);
 
--- ===== 2. 주제 60개 (카테고리마다 10개, 카드 이미지 경로 포함) =====
+-- ===== 2. 주제 61개 (연애 11개, 나머지 10개씩, 카드 이미지 경로 포함) =====
 -- 연애
 INSERT INTO topics (id, category_id, question, assumptions, side_a_label, side_b_label, side_a_image_url, side_b_image_url) VALUES
     (1, 1, '어떤 애인이 좋을까?', NULL, '하루 종일 연락하는 애인', '하루 한 번만 연락하는 애인', '/cards/love-1-a.webp', '/cards/love-1-b.webp'),
@@ -27,7 +27,8 @@ INSERT INTO topics (id, category_id, question, assumptions, side_a_label, side_b
     (7, 1, '애인과 휴대폰을 어디까지 공유할까?', '한번 정하면 바꿀 수 없다', '휴대폰 비밀번호 공유하기', '서로 휴대폰 절대 안 보기', '/cards/love-7-a.webp', '/cards/love-7-b.webp'),
     (8, 1, '어떤 거리의 연애가 나을까?', '만나는 횟수는 바꿀 수 없다', '매일 보는 동네 연애', '한 달에 한 번 보는 장거리 연애', '/cards/love-8-a.webp', '/cards/love-8-b.webp'),
     (9, 1, '어떤 말을 하는 애인이 좋을까?', NULL, '거짓말 못 하는 직설적인 애인', '선의의 거짓말을 하는 다정한 애인', '/cards/love-9-a.webp', '/cards/love-9-b.webp'),
-    (10, 1, '어떤 연애를 하고 싶어?', NULL, '친구 같은 편한 연애', '늘 설레지만 불안한 연애', '/cards/love-10-a.webp', '/cards/love-10-b.webp');
+    (10, 1, '어떤 연애를 하고 싶어?', NULL, '친구 같은 편한 연애', '늘 설레지만 불안한 연애', '/cards/love-10-a.webp', '/cards/love-10-b.webp'),
+    (61, 1, '뭐가 더 화나나??', '더 화나는 쪽을 고른다', '내 애인이 애인의 전 애인(X)과 밤새 술자리', '내 애인이 애인의 이성친구와 1박2일 여행', '/cards/love-11-a.webp', '/cards/love-11-b.webp');
 
 -- 일상
 INSERT INTO topics (id, category_id, question, assumptions, side_a_label, side_b_label, side_a_image_url, side_b_image_url) VALUES
