@@ -9,6 +9,26 @@
                 #{sideAImageUrl}, #{sideBImageUrl})
     </insert>
 
+    <update id="updateTopic">
+        UPDATE topics
+        SET category_id = #{topic.categoryId}, question = #{topic.question}, assumptions = #{topic.assumptions},
+            side_a_label = #{topic.sideALabel}, side_b_label = #{topic.sideBLabel},
+            side_a_image_url = #{topic.sideAImageUrl}, side_b_image_url = #{topic.sideBImageUrl}
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <update id="deleteTopic">
+        UPDATE topics
+        SET status = 'DELETED'
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <update id="clearSelectedTopic">
+        UPDATE rooms
+        SET selected_topic_id = NULL
+        WHERE selected_topic_id = #{topicId}
+    </update>
+
     <select id="getTopicsByCategoryId" resultType="com.ssafy.domain.topic.model.Topic">
         SELECT id, category_id, question, assumptions, side_a_label, side_b_label,
         side_a_image_url, side_b_image_url, status, created_at, updated_at

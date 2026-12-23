@@ -25,6 +25,8 @@ export const fetchMySuggestions = () => http.get('/api/topic-suggestions/me').th
 
 // 관리자 전용
 export const createTopic = (form) => http.post('/api/admin/topics', toFormData(form))
+export const updateTopic = (id, form) => http.put(`/api/admin/topics/${id}`, toFormData(form))
+export const deleteTopic = (id) => http.delete(`/api/admin/topics/${id}`)
 export const fetchPendingSuggestions = () =>
   http.get('/api/admin/topic-suggestions').then((res) => res.data.map(toSuggestion))
 export const approveSuggestion = (id, form) => http.post(`/api/admin/topic-suggestions/${id}/approve`, toFormData(form))

@@ -11,7 +11,11 @@ public interface TopicService {
     List<CategoryResponse> getCategories();
     List<TopicResponse> getTopicsByCategory(long categoryId);
     TopicResponse getTopic(long topicId);
-    TopicResponse createTopic(TopicForm form); // 관리자 전용
+
+    // 아래는 관리자만 호출한다 (SecurityConfig의 /api/admin/**)
+    TopicResponse createTopic(TopicForm form);
+    void updateTopic(long topicId, TopicForm form, boolean removeSideAImage, boolean removeSideBImage);
+    void deleteTopic(long topicId);
 
     // 게임 담당 팀원이 게임 시작 시 호출 (API로는 안 열어요)
     Topic pickRandomTopic(long categoryId);

@@ -9,10 +9,12 @@ import com.ssafy.domain.topic.service.TopicSuggestionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,6 +36,20 @@ public class AdminTopicController {
     @ResponseStatus(HttpStatus.CREATED)
     public TopicResponse createTopic(@Valid @ModelAttribute TopicForm form) {
         return topicService.createTopic(form);
+    }
+
+    @PutMapping("/topics/{topicId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateTopic(@PathVariable long topicId, @Valid @ModelAttribute TopicForm form,
+                            @RequestParam(defaultValue = "false") boolean removeSideAImage,
+                            @RequestParam(defaultValue = "false") boolean removeSideBImage) {
+        topicService.updateTopic(topicId, form, removeSideAImage, removeSideBImage);
+    }
+
+    @DeleteMapping("/topics/{topicId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTopic(@PathVariable long topicId) {
+        topicService.deleteTopic(topicId);
     }
 
     @GetMapping("/topic-suggestions")
