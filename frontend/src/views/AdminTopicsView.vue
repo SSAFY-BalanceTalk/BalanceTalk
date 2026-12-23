@@ -1,15 +1,25 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import AdminTopicList from '../components/AdminTopicList.vue'
 import TopicForm from '../components/TopicForm.vue'
-import { approveSuggestion, createTopic, fetchPendingSuggestions, rejectSuggestion, topicError } from '../api/topicSuggestion.js'
+import { approveSuggestion, createTopic, deleteTopic, fetchPendingSuggestions, rejectSuggestion, topicError, updateTopic } from '../api/topicSuggestion.js'
 import { useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
 
 const ui = useUiStore()
 const lobby = useLobbyStore()
 
-const tab = ref('create') // create(주제 추가) | review(받은 제안)
+const tab = ref('list') // list(등록된 주제) | create(주제 추가) | review(받은 제안)
+const { topics } = storeToRefs(lobby)
+const topicCount = computed(() => Object.values(topics.value).flat().length)
+const tabs = computed(() => [
+  { id: 'list', label: `등록된 주제 ${topicCount.value}` },
+  { id: 'create', label: '주제 추가' },
+  { id: 'review', label: `받은 제안 ${suggestions.value.length}` },
+])
 const suggestions = ref([])
+const openTopicId = ref(null) // 펼쳐서 수정 중인 주제
 const openId = ref(null) // 펼쳐서 검토 중인 제안
 const rejectReason = ref('')
 const busy = ref(false)
@@ -22,7 +32,10 @@ const load = async () => {
     if (e.response?.status !== 401) ui.showToast(topicError(e))
   }
 }
-onMounted(load)
+onMounted(() => {
+  load()
+  lobby.loadTopicCatalog() // 다른 관리자가 바꾼 내용까지 보여 줍니다
+})
 
 const toggle = (id) => {
   openId.value = openId.value === id ? null : id
@@ -39,6 +52,7 @@ const run = async (action, message) => {
   } catch (e) {
     if (e.response?.status !== 401) ui.showToast(topicError(e))
     if (e.response?.status === 409) await load() // 다른 관리자가 먼저 처리한 제안
+    if (e.response?.status === 404) await lobby.loadTopicCatalog() // 다른 관리자가 먼저 삭제한 주제
     return false
   } finally {
     busy.value = false
@@ -49,6 +63,16 @@ const create = async (form) => {
   if (!await run(() => createTopic(form), '주제를 추가했어요.')) return
   formKey.value++
   lobby.loadTopicCatalog()
+}
+const update = async (id, form) => {
+  if (await run(() => updateTopic(id, form), '주제를 바꿨어요.')) return refreshList()
+}
+const remove = async (id) => {
+  if (await run(() => deleteTopic(id), '주제를 삭제했어요.')) return refreshList()
+}
+const refreshList = async () => {
+  await lobby.loadTopicCatalog()
+  openTopicId.value = null
 }
 const approve = async (id, form) => {
   if (!await run(() => approveSuggestion(id, form), '제안을 주제로 등록했어요.')) return
@@ -64,9 +88,9 @@ const reject = async (id) => {
 <main class="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-10">
     <h2 class="text-2xl font-black tracking-tight">주제 관리</h2>
 
-    <div class="mt-4 grid grid-cols-2 rounded-full bg-beige-200/70 p-1 text-sm font-bold">
+    <div class="mt-4 grid grid-cols-3 rounded-full bg-beige-200/70 p-1 text-xs font-bold sm:text-sm">
         <button
-            v-for="item in [{ id: 'create', label: '주제 추가' }, { id: 'review', label: `받은 제안 ${suggestions.length}` }]"
+            v-for="item in tabs"
             :key="item.id"
             type="button"
             :aria-pressed="tab === item.id"
@@ -76,6 +100,8 @@ const reject = async (id) => {
             {{ item.label }}
         </button>
     </div>
+
+    <AdminTopicList v-show="tab === 'list'" v-model:open-id="openTopicId" :busy="busy" class="mt-5" @update="update" @remove="remove" />
 
     <div v-show="tab === 'create'" class="surface mt-5 p-5 sm:p-7">
         <TopicForm :key="formKey" submit-label="주제 추가하기" :busy="busy" @submit="create" />

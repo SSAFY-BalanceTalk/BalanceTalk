@@ -14,12 +14,14 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -62,14 +64,15 @@ class TopicSuggestionTest {
                     question VARCHAR(100), assumptions VARCHAR(500), side_a_label VARCHAR(50), side_b_label VARCHAR(50),
                     side_a_image_url VARCHAR(255), side_b_image_url VARCHAR(255), status VARCHAR(20),
                     reject_reason VARCHAR(200), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, reviewed_at TIMESTAMP);
+                CREATE TABLE rooms(id BIGINT PRIMARY KEY, selected_topic_id BIGINT);
                 INSERT INTO users VALUES (1, '제안자'), (2, '관리자');
-                INSERT INTO categories VALUES (5, '음식', 1, CURRENT_TIMESTAMP);
+                INSERT INTO categories VALUES (5, '음식', 1, CURRENT_TIMESTAMP), (6, '일상', 2, CURRENT_TIMESTAMP);
                 """);
     }
 
     @BeforeEach
     void clear() throws IOException {
-        db.execute("DELETE FROM topics; DELETE FROM topic_suggestions;");
+        db.execute("DELETE FROM topics; DELETE FROM topic_suggestions; DELETE FROM rooms;");
         for (Path file : storedFiles()) {
             Files.delete(file);
         }
@@ -83,6 +86,11 @@ class TopicSuggestionTest {
                 .andExpect(status().isForbidden());
         reject(USER, 1, "사유").andExpect(status().isForbidden());
         assertEquals(0, count("topics"));
+
+        long topicId = addTopic();
+        create(USER, update(topicId, "바꾼 질문")).andExpect(status().isForbidden());
+        delete(USER, topicId).andExpect(status().isForbidden());
+        assertEquals("원래 질문", db.queryForObject("SELECT question FROM topics WHERE status = 'ACTIVE'", String.class));
     }
 
     @Test
@@ -159,6 +167,67 @@ class TopicSuggestionTest {
                 .andExpect(jsonPath("$.code").value("TOO_MANY_SUGGESTIONS"));
     }
 
+    @Test
+    void 주제를_바꾸면_고르지_않은_이미지는_그대로다() throws Exception {
+        long id = addTopic();
+        db.update("INSERT INTO rooms VALUES (1, ?)", id);
+        String before = db.queryForObject("SELECT side_a_image_url FROM topics", String.class);
+
+        create(ADMIN, update(id, "바꾼 질문"), "removeSideBImage").andExpect(status().isNoContent());
+        var topic = db.queryForMap("SELECT * FROM topics");
+        assertEquals("바꾼 질문", topic.get("question"));
+        assertEquals(before, topic.get("side_a_image_url"));
+        assertNull(topic.get("side_b_image_url"));
+        assertEquals(id, db.queryForObject("SELECT selected_topic_id FROM rooms", Long.class));
+
+        // 다른 카테고리로 옮기면 이 주제를 골라 둔 방은 랜덤으로 돌아간다. 카드가 쓸 수 있는 예전 파일은 남긴다.
+        var moved = update(id, "바꾼 질문", 6).file(image("sideAImage", PNG));
+        create(ADMIN, moved).andExpect(status().isNoContent());
+        assertEquals(6L, db.queryForObject("SELECT category_id FROM topics", Long.class));
+        assertNotEquals(before, db.queryForObject("SELECT side_a_image_url FROM topics", String.class));
+        assertNull(db.queryForObject("SELECT selected_topic_id FROM rooms", Long.class));
+        mvc.perform(get("/api/images" + before)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 삭제한_주제는_목록에서_빠지고_다시_바꿀_수_없다() throws Exception {
+        long id = addTopic();
+        db.update("INSERT INTO rooms VALUES (1, ?)", id);
+
+        delete(ADMIN, id).andExpect(status().isNoContent());
+        mvc.perform(get("/api/categories/5/topics").header("Authorization", bearer(USER)))
+                .andExpect(jsonPath("$.length()").value(0));
+        assertEquals("DELETED", db.queryForObject("SELECT status FROM topics", String.class));
+        assertNull(db.queryForObject("SELECT selected_topic_id FROM rooms", Long.class));
+
+        delete(ADMIN, id).andExpect(status().isNotFound());
+        create(ADMIN, update(id, "바꾼 질문")).andExpect(status().isNotFound());
+    }
+
+    private long addTopic() throws Exception {
+        create(ADMIN, form("/api/admin/topics", "원래 질문")
+                .file(image("sideAImage", PNG)).file(image("sideBImage", PNG))).andExpect(status().isCreated());
+        return db.queryForObject("SELECT MAX(id) FROM topics", Long.class);
+    }
+
+    private MockMultipartHttpServletRequestBuilder update(long id, String question) {
+        return update(id, question, 5);
+    }
+
+    private MockMultipartHttpServletRequestBuilder update(long id, String question, long categoryId) {
+        var request = form("/api/admin/topics/" + id, question, categoryId);
+        request.with(r -> {
+            r.setMethod("PUT");
+            return r;
+        });
+        return request;
+    }
+
+    private ResultActions delete(long userId, long id) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.delete("/api/admin/topics/" + id)
+                .header("Authorization", bearer(userId)));
+    }
+
     private long suggest(byte[] images) throws Exception {
         var request = form("/api/topic-suggestions", "제안 질문");
         if (images != null) {
@@ -169,8 +238,12 @@ class TopicSuggestionTest {
     }
 
     private MockMultipartHttpServletRequestBuilder form(String url, String question) {
+        return form(url, question, 5);
+    }
+
+    private MockMultipartHttpServletRequestBuilder form(String url, String question, long categoryId) {
         var request = multipart(url);
-        request.param("categoryId", "5").param("question", question)
+        request.param("categoryId", String.valueOf(categoryId)).param("question", question)
                 .param("sideALabel", "부먹").param("sideBLabel", "찍먹");
         return request;
     }
