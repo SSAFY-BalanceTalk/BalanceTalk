@@ -17,6 +17,7 @@ public class CollectedCard {
     private String topicQuestion;
     private String myClaim;
     private String opponentClaim;
+    private String opponentNickname; // 획득 당시 닉네임이라 나중에 바뀌어도 그대로 둔다
     private String myClaimImageUrl;
     private Integer score;
     private String openingArgument;
@@ -33,6 +34,7 @@ public class CollectedCard {
         card.topicQuestion = c.topicQuestion();
         card.myClaim = c.myClaim();
         card.opponentClaim = c.opponentClaim();
+        card.opponentNickname = c.opponentNickname();
         card.myClaimImageUrl = c.myClaimImageUrl();
         card.score = c.score();
         card.openingArgument = c.openingArgument();

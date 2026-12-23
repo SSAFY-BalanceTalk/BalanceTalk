@@ -15,6 +15,8 @@ import com.ssafy.domain.judgment.model.StageSummary;
 import com.ssafy.domain.topic.mapper.CategoryMapper;
 import com.ssafy.domain.topic.mapper.TopicMapper;
 import com.ssafy.domain.topic.model.Topic;
+import com.ssafy.domain.user.mapper.UserMapper;
+import com.ssafy.domain.user.model.User;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,9 +46,11 @@ class JudgmentServiceImplTest {
     private final StageSummaryMapper stageSummaryMapper = mock(StageSummaryMapper.class);
     private final CategoryMapper categoryMapper = mock(CategoryMapper.class);
     private final TopicMapper topicMapper = mock(TopicMapper.class);
+    private final UserMapper userMapper = mock(UserMapper.class);
 
     private final JudgmentService service = new JudgmentServiceImpl(gameQueryService, debateSummarizer, debateJudge,
-            recorder, judgmentMapper, stageSummaryMapper, categoryMapper, topicMapper, JsonMapper.builder().build());
+            recorder, judgmentMapper, stageSummaryMapper, categoryMapper, topicMapper, userMapper,
+            JsonMapper.builder().build());
 
     private final GameJudgmentData data = new GameJudgmentData(GAME_ID, 5L, "어느 계절?", null, "여름", "겨울",
             new PlayerDebateData(10L, "A 입론", "A 최후 변론"),
@@ -63,6 +67,9 @@ class JudgmentServiceImplTest {
         Topic topic = mock(Topic.class);
         when(topic.getSideBImageUrl()).thenReturn("/cards/daily-1-b.webp");
         when(topicMapper.getTopicById(5L)).thenReturn(Optional.of(topic));
+        User loser = new User();
+        loser.setNickname("여름사람");
+        when(userMapper.getUserById(10L)).thenReturn(Optional.of(loser));
         when(stageSummaryMapper.getStageSummary(GAME_ID, GameStage.FREE_DEBATE))
                 .thenReturn(StageSummary.of(GAME_ID, GameStage.FREE_DEBATE, "A 요약", "B 요약"));
 
@@ -72,7 +79,7 @@ class JudgmentServiceImplTest {
         ArgumentCaptor<CardCreateCommand> card = ArgumentCaptor.forClass(CardCreateCommand.class);
         verify(recorder).complete(any(Judgment.class), card.capture());
         assertThat(card.getValue()).isEqualTo(new CardCreateCommand(20L, GAME_ID, 5L, "일상", "어느 계절?",
-                "겨울", "여름", "/cards/daily-1-b.webp", 71, "B 입론", "B 요약", "B 최후 변론"));
+                "겨울", "여름", "여름사람", "/cards/daily-1-b.webp", 71, "B 입론", "B 요약", "B 최후 변론"));
     }
 
     @Test

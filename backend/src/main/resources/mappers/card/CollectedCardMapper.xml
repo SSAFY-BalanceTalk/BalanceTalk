@@ -4,16 +4,16 @@
 <mapper namespace="com.ssafy.domain.card.mapper.CollectedCardMapper">
     <insert id="createCard" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO collected_cards (user_id, game_id, topic_id, category_name, topic_question,
-        my_claim, opponent_claim, my_claim_image_url, score,
+        my_claim, opponent_claim, opponent_nickname, my_claim_image_url, score,
         opening_argument, ai_summary, closing_argument)
         VALUES (#{userId}, #{gameId}, #{topicId}, #{categoryName}, #{topicQuestion},
-        #{myClaim}, #{opponentClaim}, #{myClaimImageUrl}, #{score},
+        #{myClaim}, #{opponentClaim}, #{opponentNickname}, #{myClaimImageUrl}, #{score},
         #{openingArgument}, #{aiSummary}, #{closingArgument})
     </insert>
 
     <select id="getCardsByUserId" resultType="com.ssafy.domain.card.model.CollectedCard">
         SELECT id, user_id, game_id, topic_id, category_name, topic_question,
-        my_claim, opponent_claim, my_claim_image_url, score,
+        my_claim, opponent_claim, opponent_nickname, my_claim_image_url, score,
         opening_argument, ai_summary, closing_argument, acquired_at
         FROM collected_cards
         WHERE user_id = #{userId}

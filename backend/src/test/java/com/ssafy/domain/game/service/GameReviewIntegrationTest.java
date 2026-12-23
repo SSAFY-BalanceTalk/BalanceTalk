@@ -1,5 +1,6 @@
 package com.ssafy.domain.game.service;
 
+import com.ssafy.domain.card.service.CardService;
 import com.ssafy.domain.game.controller.GameReviewController;
 import com.ssafy.domain.room.service.RoomService;
 import com.ssafy.domain.game.mapper.GameReviewMapper;
@@ -36,6 +37,7 @@ class GameReviewIntegrationTest {
     @Autowired GameQueryService query;
     @Autowired GameReviewController controller;
     @Autowired JudgmentService service;
+    @Autowired CardService cards;
     @Autowired GameFinisher finisher;
     @Autowired SimpMessagingTemplate broker;
     @MockitoBean DebateJudge judge;
@@ -45,7 +47,9 @@ class GameReviewIntegrationTest {
     @BeforeAll
     void schema() {
         db.execute("""
-                CREATE TABLE users(id BIGINT PRIMARY KEY, nickname VARCHAR);
+                CREATE TABLE users(id BIGINT PRIMARY KEY, nickname VARCHAR, provider VARCHAR, provider_id VARCHAR, email VARCHAR,
+                    profile_image_url VARCHAR, role VARCHAR, status VARCHAR DEFAULT 'ACTIVE',
+                    created_at TIMESTAMP, updated_at TIMESTAMP, deleted_at TIMESTAMP);
                 CREATE TABLE rooms(id BIGINT PRIMARY KEY, status VARCHAR, closed_at TIMESTAMP);
                 CREATE TABLE room_members(id BIGINT PRIMARY KEY, room_id BIGINT, user_id BIGINT,
                     seat_no INT, is_host BOOLEAN, is_ready BOOLEAN);
@@ -64,8 +68,9 @@ class GameReviewIntegrationTest {
                     winner_side VARCHAR, winner_user_id BIGINT, score_a INT, score_b INT, summary VARCHAR, detail VARCHAR,
                     error_reason VARCHAR, created_at TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
                 CREATE TABLE collected_cards(id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT, game_id BIGINT UNIQUE,
-                    topic_id BIGINT, category_name VARCHAR, topic_question VARCHAR, my_claim VARCHAR, opponent_claim VARCHAR,
-                    my_claim_image_url VARCHAR, score INT, opening_argument VARCHAR, ai_summary VARCHAR, closing_argument VARCHAR);
+                    topic_id BIGINT, category_name VARCHAR, topic_question VARCHAR, my_claim VARCHAR, opponent_claim VARCHAR, opponent_nickname VARCHAR,
+                    my_claim_image_url VARCHAR, score INT, opening_argument VARCHAR, ai_summary VARCHAR, closing_argument VARCHAR,
+                    acquired_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
                 """);
     }
 
@@ -76,7 +81,7 @@ class GameReviewIntegrationTest {
                 DELETE FROM room_members;
                 DELETE FROM rooms;
                 DELETE FROM users;
-                INSERT INTO users VALUES(21,'guest'),(22,'host');
+                INSERT INTO users(id,nickname) VALUES(21,'guest'),(22,'host');
                 INSERT INTO rooms VALUES(10,'PLAYING',NULL);
                 INSERT INTO room_members VALUES(101,10,21,1,false,true),(102,10,22,2,true,true);
                 DELETE FROM collected_cards;
@@ -139,7 +144,8 @@ class GameReviewIntegrationTest {
         assertEquals("A", review.result().winnerSide());
         assertEquals(review, controller.review(1, 22L));
         assertThrows(ResponseStatusException.class, () -> controller.review(1, 23L));
-        assertEquals(22L, db.queryForObject("SELECT user_id FROM collected_cards", Long.class));
+        db.execute("UPDATE users SET nickname='renamed' WHERE id=21");
+        assertEquals("guest", cards.getMyCards(22).getFirst().opponentNickname());
         verify(judge).judge(any());
         verify(summarizer).summarize(any());
     }
