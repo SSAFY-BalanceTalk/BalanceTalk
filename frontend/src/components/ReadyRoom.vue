@@ -76,7 +76,7 @@ const guideText = computed(() => {
         <button v-if="!currentRoom.inviteCode" class="btn btn-sm btn-outline" @click="renewCode">초대 코드 발급</button>
     </div>
     <!-- 초대 코드 -->
-    <div v-if="isHost && currentRoom.inviteCode" class="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-beige-200 bg-white/70 px-4 py-3 shadow-card">
+    <div v-if="isHost && currentRoom.inviteCode" class="flex flex-wrap items-center justify-center gap-2 rounded-2xl sketch tape border border-beige-200 bg-white/70 px-4 py-3 shadow-card">
         <span class="text-xs font-bold text-beige-600">{{ currentRoom.isPrivate ? '🔒 비공개 방 · ' : '' }}초대 코드</span>
         <span class="rounded-lg bg-beige-100 px-3 py-1 font-mono text-lg font-black tracking-[0.25em] text-beige-900">{{ currentRoom.inviteCode }}</span>
         <button @click="copy('code')" class="btn btn-sm btn-outline">{{ copied === 'code' ? '✓ 복사됨' : '코드 복사' }}</button>
@@ -91,7 +91,7 @@ const guideText = computed(() => {
         <div class="flex flex-col gap-3">
             <div
                 :class="opponentJoined ? 'border-beige-300 bg-beige-100' : 'border-dashed border-beige-300 bg-beige-100/50'"
-                class="flex items-center gap-3 rounded-2xl border p-3 transition">
+                class="sketch flex items-center gap-3 rounded-2xl border p-3 transition">
                 <span
                     :class="opponentJoined ? 'border border-beige-300 bg-beige-50 text-beige-900' : 'animate-pulse bg-beige-200 text-beige-400'"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-black">
@@ -106,17 +106,17 @@ const guideText = computed(() => {
                 </div>
             </div>
 
-            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-beige-300 bg-[repeating-linear-gradient(135deg,#F4EFE6_0_10px,#E8DFD1_10px_20px)] shadow-card">
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-beige-300 sketch note-back shadow-card">
                 <span class="text-5xl font-black text-beige-500/70">?</span>
                 <span class="text-[11px] font-bold text-beige-700">상대 주장</span>
             </div>
         </div>
 
-        <span class="mt-28 text-lg font-black italic text-beige-400 sm:mt-36 sm:text-2xl">VS</span>
+        <span class="mt-28 note-vs text-lg font-black italic text-beige-400 sm:mt-36 sm:text-2xl">VS</span>
 
         <!-- 나 -->
         <div class="flex flex-col gap-3">
-            <div class="flex items-center flex-row-reverse gap-3 rounded-2xl border border-tide-800 bg-tide-800 p-3 text-right text-white">
+            <div class="sketch flex items-center flex-row-reverse gap-3 rounded-2xl border border-tide-800 bg-tide-800 p-3 text-right text-white">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tide-100 text-sm font-black text-tide-800">
                     {{ currentUser.nickname.charAt(0) }}
                 </span>
@@ -128,7 +128,7 @@ const guideText = computed(() => {
                 </div>
             </div>
 
-            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-tide-800 bg-[repeating-linear-gradient(135deg,#273F54_0_10px,#2E4A62_10px_20px)] shadow-card">
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-tide-800 sketch note-back-mine shadow-card">
                 <span class="text-5xl font-black text-tide-200/70">?</span>
                 <span class="text-[11px] font-bold text-tide-100">나의 주장</span>
             </div>

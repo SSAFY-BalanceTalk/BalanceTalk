@@ -79,8 +79,7 @@ const saveNickname = async () => {
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-4 py-8 sm:py-10">
 
     <!-- 프로필 -->
-    <section class="relative overflow-hidden rounded-3xl bg-forest-800 p-6 text-beige-50 shadow-lift sm:p-8">
-        <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-olive-600/30 blur-2xl"></div>
+    <section class="note-profile relative overflow-hidden rounded-3xl bg-forest-800 p-6 text-beige-50 shadow-lift sm:p-8">
         <div class="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-4">
                 <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-beige-50 text-2xl font-black text-forest-800 shadow-card">
@@ -146,7 +145,7 @@ const saveNickname = async () => {
                 type="button"
                 @click="selectedCardDetail = card"
                 :aria-label="`${card.claim} 카드 보기`"
-                class="group rounded-2xl text-left transition duration-200 hover:-translate-y-1">
+                class="note-pin group rounded-2xl text-left transition duration-200 hover:-translate-y-1">
                 <TradingCard :card="card" />
             </button>
         </div>

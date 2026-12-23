@@ -29,7 +29,7 @@ const blocks = computed(() => {
 
 <template>
 <aside :class="mine ? 'border-tide-800 bg-tide-800 text-white' : 'border-beige-300 bg-beige-100 text-beige-900'"
-       class="flex min-w-0 flex-col gap-4 rounded-2xl border p-3 shadow-card sm:p-4">
+       class="sketch tape flex min-w-0 flex-col gap-4 rounded-2xl border p-3 shadow-card sm:p-4">
     <div v-for="block in blocks" :key="block.title" class="space-y-1.5">
         <h3 :class="mine ? 'text-tide-100' : 'text-beige-700'" class="text-xs font-extrabold">{{ block.title }}</h3>
         <p :class="mine ? 'bg-white/10' : 'bg-white/75'"

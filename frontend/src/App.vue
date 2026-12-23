@@ -6,6 +6,7 @@ import CreateRoomModal from './components/CreateRoomModal.vue'
 import JoinRoomModal from './components/JoinRoomModal.vue'
 import CardDetailModal from './components/CardDetailModal.vue'
 import ToastNotice from './components/ToastNotice.vue'
+import PencilFilters from './components/decor/PencilFilters.vue'
 </script>
 
 <template>
@@ -17,4 +18,5 @@ import ToastNotice from './components/ToastNotice.vue'
   <JoinRoomModal />
   <CardDetailModal />
   <ToastNotice />
+  <PencilFilters />
 </template>

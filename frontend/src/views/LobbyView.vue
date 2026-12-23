@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import CrayonTitle from '../components/decor/CrayonTitle.vue'
+import GrassFooter from '../components/decor/GrassFooter.vue'
+import LobbyDoodles from '../components/decor/LobbyDoodles.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useRoomEvents } from '../api/roomEvents.js'
 import { useLobbyStore } from '../stores/lobby.js'
@@ -46,13 +49,13 @@ useRoomEvents('/topic/lobby', refresh, 5000)
 <main class="flex flex-1 flex-col">
 
     <!-- 히어로 -->
-    <section class="relative overflow-hidden border-b border-beige-200 bg-beige-100">
-        <div class="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:radial-gradient(#D5C7B2_1px,transparent_1px)] [background-size:18px_18px]"></div>
+    <section class="note-hero relative overflow-hidden border-b border-beige-200 bg-beige-100">
+        <LobbyDoodles />
 
         <div class="relative mx-auto max-w-5xl px-4 pb-7 pt-10 text-center sm:pb-9 sm:pt-12">
             <p class="text-xs font-bold tracking-[0.2em] text-olive-700">A OR B · 1 VS 1</p>
             <h1 class="mt-2 text-[28px] font-black leading-tight tracking-tight text-beige-900 sm:text-4xl">
-                주제별 1대1 논리 배틀
+                <CrayonTitle text="주제별 1대1 논리 배틀" />
             </h1>
             <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-beige-600">
                 근거, 반박, 최후 변론 3단계로 맞붙고 AI 심판이 판정합니다.
@@ -76,7 +79,7 @@ useRoomEvents('/topic/lobby', refresh, 5000)
                     :class="selectedCategory === cat.id
                         ? 'border-beige-800 bg-beige-800 text-beige-50 shadow-card'
                         : 'border-beige-300 bg-beige-50 text-beige-800 hover:border-beige-400 hover:bg-white'"
-                    class="h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition sm:h-10 sm:px-5 sm:text-sm">
+                    class="sketch note-chip h-9 shrink-0 rounded-full border px-4 text-xs font-bold transition sm:h-10 sm:px-5 sm:text-sm">
                     {{ cat.label }}
                 </button>
             </div>
@@ -114,14 +117,14 @@ useRoomEvents('/topic/lobby', refresh, 5000)
 
                 <label
                     :class="onlyWaiting ? 'border-olive-600 bg-olive-50 text-olive-700' : 'border-beige-300 bg-beige-50 text-beige-700 hover:border-beige-400'"
-                    class="flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition">
+                    class="note-check flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition">
                     <input v-model="onlyWaiting" type="checkbox" class="sr-only">
                     <svg v-if="onlyWaiting" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                     대기방만
                 </label>
                 <label
                     :class="excludePrivate ? 'border-olive-600 bg-olive-50 text-olive-700' : 'border-beige-300 bg-beige-50 text-beige-700 hover:border-beige-400'"
-                    class="flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition">
+                    class="note-check flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition">
                     <input v-model="excludePrivate" type="checkbox" class="sr-only">
                     <svg v-if="excludePrivate" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                     비공개 제외
@@ -149,7 +152,7 @@ useRoomEvents('/topic/lobby', refresh, 5000)
             <article
                 v-for="room in filteredRooms"
                 :key="room.id"
-                class="group flex flex-col gap-4 rounded-2xl border border-beige-200 bg-white/60 p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-beige-300 hover:bg-white/80 hover:shadow-lift">
+                class="sketch group flex flex-col gap-4 rounded-2xl border border-beige-200 bg-white/60 p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-beige-300 hover:bg-white/80 hover:shadow-lift">
 
                 <!-- 메타 -->
                 <div class="flex items-center justify-between gap-2">
@@ -207,5 +210,6 @@ useRoomEvents('/topic/lobby', refresh, 5000)
             </article>
         </div>
     </section>
+    <GrassFooter />
 </main>
 </template>

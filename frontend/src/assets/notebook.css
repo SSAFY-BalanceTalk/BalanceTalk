@@ -1,0 +1,321 @@
+/* 모눈 공책 디자인: 파란 연필 선, 크레용으로 칠한 버튼, 손글씨 제목.
+   배치는 각 화면의 Tailwind 클래스가 정하고, 여기서는 선·글꼴·질감·움직임만 덧입힙니다.
+   url(#pencil-0) 같은 필터는 PencilFilters.vue에 있습니다.
+   앞의 :root는 같은 요소의 Tailwind 클래스보다 우선하게 하려고 붙였습니다. */
+:root {
+    --hand: theme('fontFamily.hand');
+    --blue: #2864a4; --yellow: #ffcc00; --paper: #f0eadc; --card: #fffbef; --line-grid: #9fc3cc66;
+    --wob: 18px 26px 16px 28px / 26px 16px 28px 18px;
+    --grid: linear-gradient(var(--line-grid) 1.5px, transparent 1.5px) 0 0 / 40px 40px, linear-gradient(90deg, var(--line-grid) 1.5px, transparent 1.5px) 0 0 / 40px 40px;
+}
+:root body {
+    background: var(--grid), var(--paper);
+    background-attachment: fixed;
+}
+
+/* 제목은 손글씨 */
+:root :is(h1, h2, h3, .note-wordmark) {
+    font-family: var(--hand);
+    font-weight: 700;
+    letter-spacing: -.05em;
+    word-spacing: -.12em;
+}
+:root :is(h2, h3):not(.reveal *) {
+    color: var(--blue);
+    font-size-adjust: .47;
+    line-height: 1.3;
+}
+@media (max-width: 600px) { :root .note-vs { font-size: 1.35em !important; } }
+:root :is(.note-torn, .note-profile, aside) :is(h2, h3) { color: inherit; }
+:root aside h3 {
+    font-family: inherit;
+    font-size-adjust: none;
+}
+
+/* 연필 테두리: 원래 테두리를 감추고 떨리는 선을 덧그립니다 */
+:where(:root .sketch, :root .surface, :root .btn) { position: relative; }
+:root :is(.sketch, .surface) {
+    border-color: transparent;
+    border-radius: var(--wob);
+    box-shadow: none;
+}
+:root .btn {
+    isolation: isolate;
+    border-color: transparent;
+    border-radius: 26px 22px 28px 20px / 22px 28px 20px 26px;
+    box-shadow: none;
+}
+:root :is(.sketch, .surface, .btn-outline, .btn-soft)::after {
+    content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    border: 1.8px solid var(--line, var(--blue)); border-radius: inherit; filter: url(#pencil-0);
+}
+:root .surface { background: var(--card); }
+:root article.sketch { background: var(--card); }
+:root .sketch.border-dashed::after { border-style: dashed; }
+:root .sketch.bg-tide-800 {
+    box-shadow: none;
+    --line: #0f2547;
+}
+
+/* 버튼: 크레용으로 칠한 파랑, 올리면 글자가 노랑 */
+:root :is(.btn-primary, .btn-dark) {
+    background: none;
+    color: #fffbef;
+}
+:root :is(.btn-primary, .btn-dark)::before, :root .note-chip.bg-beige-800::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: repeating-linear-gradient(118deg, #2864a4 0 5px, #1f5590 5px 8px); filter: url(#fill-0);
+}
+:root .btn-dark::before { background: repeating-linear-gradient(118deg, #1b3a68 0 5px, #244a80 5px 8px); }
+:root :is(.btn-primary, .btn-dark):hover:not(:disabled) { color: var(--yellow); }
+:root :is(.btn-outline, .btn-soft) {
+    background: var(--card);
+    color: var(--blue);
+}
+:root :is(.btn-outline, .btn-soft):hover { background: #e5eef2; }
+:root .note-chip {
+    isolation: isolate;
+    border-radius: 26px 22px 28px 20px / 22px 28px 20px 26px;
+}
+:root .note-chip.bg-beige-800 {
+    background: none;
+    color: var(--yellow);
+}
+:root .field {
+    border: 1.8px solid #2864a4;
+    border-radius: 14px 18px 12px 20px / 18px 12px 20px 14px;
+    background-color: #fff;
+}
+:root .note-check {
+    border: 1.6px solid #2864a4;
+    border-radius: 20px 24px 18px 26px / 24px 18px 26px 20px;
+}
+
+/* 손그림이 끓듯 떨리는 움직임: 3장을 0.16초씩 */
+@keyframes boil-pencil { 0%, 100% { filter: url(#pencil-0); } 33% { filter: url(#pencil-1); } 66% { filter: url(#pencil-2); } }
+@keyframes boil-crayon { 0%, 100% { filter: url(#crayon-0); } 33% { filter: url(#crayon-1); } 66% { filter: url(#crayon-2); } }
+@keyframes boil-fill { 0%, 100% { filter: url(#fill-0); } 33% { filter: url(#fill-1); } 66% { filter: url(#fill-2); } }
+:root .btn:hover:not(:disabled)::before { animation: boil-fill .48s step-end infinite; }
+:root .btn:hover:not(:disabled)::after, :root .sketch:hover::after { animation: boil-pencil .48s step-end infinite; }
+
+/* 머리말 */
+:root .note-header {
+    backdrop-filter: none;
+    background: var(--grid), var(--paper);
+    background-attachment: fixed;
+    border-bottom: 0;
+}
+:root .note-header::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 0;
+    border-bottom: 2px solid var(--blue);
+    filter: url(#pencil-2);
+}
+:root .note-logo {
+    background: none;
+    position: relative;
+    isolation: isolate;
+    color: var(--yellow);
+    font-family: theme('fontFamily.logo');
+    font-size: 19px;
+}
+:root .note-logo::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: 10px 13px 9px 14px;
+    background: repeating-linear-gradient(118deg, #2864a4 0 4px, #1f5590 4px 6px);
+    filter: url(#fill-1);
+}
+:root .note-wordmark {
+    font: 700 27px/1 theme('fontFamily.logo');
+    color: var(--blue);
+    word-spacing: 0;
+    letter-spacing: 0;
+}
+:root .note-mobile-menu {
+    background: var(--blue);
+    border-color: transparent;
+}
+:root .note-mobile-menu > button:not(.btn) {
+    background: none;
+    color: var(--yellow);
+    font: 700 24px/1.2 var(--hand);
+}
+
+/* 로비 첫 부분 */
+:root .note-hero {
+    background: none;
+    border-bottom: 0;
+}
+:root .crayon-title {
+    display: inline-block;
+    font-family: theme('fontFamily.crayon');
+    font-weight: 400;
+    font-size: 1.42em;
+    line-height: 1.12;
+    transform: rotate(-2deg);
+}
+:root .crayon {
+    display: inline-block;
+    color: transparent;
+    background: repeating-linear-gradient(118deg, var(--c) 0 4px, var(--c2) 4px 5.5px);
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: url(#crayon-0);
+    animation: boil-crayon .54s step-end 5;
+}
+:root .crayon-0 {
+    --c: #2864a4;
+    --c2: #5c8fc4;
+}
+:root .crayon-1 {
+    --c: #ee4b2b;
+    --c2: #f58a6d;
+}
+:root .crayon-2 {
+    --c: #1f7d43;
+    --c2: #62ab78;
+}
+:root .crayon-3 {
+    --c: #f0a800;
+    --c2: #ffd44a;
+}
+:root .note-grass {
+    width: 100%;
+    height: 130px;
+    margin-top: auto;
+}
+
+/* 마스킹 테이프와 압정 */
+:root .tape::before {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    top: -11px;
+    left: 50%;
+    width: 84px;
+    height: 21px;
+    margin-left: -42px;
+    transform: rotate(-2.5deg);
+    background: linear-gradient(94deg, #6f92cfd9, #89a8dcd9 40%, #6a8dcbd9 70%, #7f9fd6d9);
+    clip-path: polygon(0 12%, 3% 0, 97% 6%, 100% 30%, 98% 60%, 100% 100%, 4% 94%, 1% 70%, 3% 40%);
+}
+:root aside.tape {
+    margin-top: 0;
+    padding-top: 20px;
+}
+:root .note-pin { position: relative; }
+:root .note-pin:nth-child(3n+1) { transform: rotate(-1.6deg); }
+:root .note-pin:nth-child(3n+2) { transform: rotate(1.2deg); }
+:root .note-pin:nth-child(3n) { transform: rotate(-.7deg); }
+:root .note-pin:hover { transform: translateY(-5px) rotate(0); }
+:root .note-pin::before {
+    content: '';
+    position: absolute;
+    z-index: 3;
+    top: -9px;
+    left: calc(50% - 10px);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, #fff3b8 0 14%, #ffc400 34%, #e08d00 100%);
+    box-shadow: 3px 7px 4px -1px #27404f55;
+}
+
+/* 대기방 뒤집힌 카드 */
+:root .note-back { background: repeating-linear-gradient(118deg, #fffbef 0 9px, #f2e8cd 9px 15px); }
+:root .note-back-mine { background: repeating-linear-gradient(118deg, #1b3a68 0 9px, #244a80 9px 15px); }
+:root :is(.note-back, .note-back-mine) > span:first-child {
+    font-family: var(--hand);
+    font-size: 84px;
+    line-height: 1;
+    color: #ee4b2b;
+}
+:root .note-back-mine > span:first-child { color: var(--yellow); }
+:root .note-vs {
+    font-family: theme('fontFamily.logo');
+    font-size: 1.9em;
+    line-height: 1;
+    color: #ee4b2b;
+    transform: rotate(-6deg);
+}
+
+/* 토론 */
+:root .note-sticky {
+    backdrop-filter: none;
+    background: var(--grid), var(--paper);
+    background-attachment: fixed;
+}
+:root .note-bubble {
+    border-width: 1.6px;
+    border-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
+}
+:root .note-bubble.bg-beige-100 {
+    border-color: #2864a4;
+    background: var(--card);
+}
+
+/* 창 */
+:root .modal-backdrop {
+    background: #1b3a6880;
+    backdrop-filter: none;
+}
+:root .modal-panel {
+    border: 2px solid var(--blue);
+    border-radius: 22px 30px 20px 32px / 30px 20px 32px 22px;
+    box-shadow: 0 18px 40px -14px #1b3a6880;
+}
+:root .note-torn {
+    position: relative;
+    padding-bottom: 40px;
+}
+:root .note-torn::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 22px;
+    background: var(--card);
+    clip-path: polygon(0 60%, 5% 38%, 11% 55%, 18% 20%, 24% 42%, 31% 30%, 38% 66%, 45% 40%, 52% 56%, 60% 18%, 67% 44%, 74% 30%, 81% 62%, 88% 36%, 95% 52%, 100% 25%, 100% 100%, 0 100%);
+}
+:root .note-torn h3 {
+    font-size: 30px;
+    color: var(--yellow);
+}
+
+/* 카드도감 */
+:root .note-profile {
+    border-radius: 26px 34px 24px 36px / 34px 24px 36px 26px;
+    box-shadow: none;
+    background: var(--blue);
+}
+:root .note-profile h2 { color: var(--yellow); }
+/* 파란 바탕 위의 저장 버튼은 노랑으로 칠합니다. */
+:root .note-profile .btn-primary,
+:root .note-profile .btn-primary:hover:not(:disabled) { color: theme('colors.beige.900'); }
+:root .note-profile .btn-primary::before { background: repeating-linear-gradient(118deg, #ffcc00 0 5px, #f5bd00 5px 8px); }
+
+/* VS 공개: 충돌 순서와 시간은 그대로 */
+:root .note-reveal { background: #1b3a68; }
+:root .note-reveal .reveal-half-opponent { background: linear-gradient(#ffffff1f 1.5px, transparent 1.5px) 0 0 / 40px 40px, linear-gradient(90deg, #ffffff1f 1.5px, transparent 1.5px) 0 0 / 40px 40px, #3f7dbd; }
+:root .note-reveal .reveal-half-mine { background: linear-gradient(#ffffff14 1.5px, transparent 1.5px) 0 0 / 40px 40px, linear-gradient(90deg, #ffffff14 1.5px, transparent 1.5px) 0 0 / 40px 40px, #1b3a68; }
+:root .note-reveal :is(.reveal-question, .reveal-role) { font-family: var(--hand); }
+:root .note-reveal .reveal-role { color: var(--yellow); }
+:root .note-reveal .reveal-vs {
+    font-family: theme('fontFamily.logo');
+    color: var(--yellow);
+    -webkit-text-stroke-color: #1b3a68;
+}
+:root .note-reveal .reveal-ring { border-color: var(--yellow); }
+:root .note-reveal-card { border-radius: 20px 28px 18px 30px / 28px 18px 30px 20px; }
+
+/* 움직임 줄이기 설정이면 선이 떨리지 않습니다. */
+@media (prefers-reduced-motion: reduce) {
+    :root .crayon,
+    :root .btn:hover:not(:disabled)::before,
+    :root .btn:hover:not(:disabled)::after,
+    :root .sketch:hover::after { animation: none; }
+}

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import ClaimArt from './ClaimArt.vue'
+import TrophyDoodle from './decor/TrophyDoodle.vue'
 import { useBattleStore } from '../stores/battle.js'
 import { useLobbyStore } from '../stores/lobby.js'
 import { withNicknames } from '../utils/playerName.js'
@@ -90,9 +91,9 @@ const keyMoment = computed(() => {
 
         <!-- 결과 -->
         <div v-if="judgeStatus === 'done' && judgeResult">
-            <div class="bg-forest-800 px-6 pb-6 pt-7 text-center text-beige-50">
+            <div class="note-torn bg-forest-800 px-6 pb-6 pt-7 text-center text-beige-50">
                 <span class="badge bg-beige-50/10 text-beige-100 ring-1 ring-inset ring-beige-50/20">🤖 AI 판정 결과</span>
-                <p class="mt-3 text-4xl">🏆</p>
+                <TrophyDoodle class="mt-3" />
                 <h3 class="mt-1 text-2xl font-black tracking-tight">{{ playerNames[judgeResult.winnerSide] }} 님 승리!</h3>
                 <p class="mt-1 text-sm text-beige-200/80">
                     {{ scoreGap ? `${scoreGap}점 차이로 승패가 갈렸어요` : '총점은 같지만 핵심 항목에서 승패가 갈렸어요' }}
@@ -103,7 +104,7 @@ const keyMoment = computed(() => {
                 <!-- 총점 -->
                 <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
                     <template v-for="p in players" :key="p.side">
-                        <span v-if="p.mine" class="text-xs font-black italic text-beige-600">VS</span>
+                        <span v-if="p.mine" class="note-vs text-xs font-black italic text-beige-600">VS</span>
                         <div :class="p.box" class="min-w-0 rounded-2xl border px-2 py-3">
                             <p class="truncate text-xs font-black">{{ p.name }}</p>
                             <p :class="p.sub" class="truncate text-[11px] font-bold">{{ p.claim }}</p>

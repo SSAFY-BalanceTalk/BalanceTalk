@@ -71,7 +71,7 @@ watch(currentPhase, scrollToBottom)
                        msg.mine ? 'border-tide-800 bg-tide-800 text-white' : 'border-beige-300 bg-beige-100 text-beige-900',
                        msg.first && (msg.mine ? 'rounded-tr-xs' : 'rounded-tl-xs'),
                    ]"
-                   class="whitespace-pre-wrap rounded-2xl border px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]">{{ msg.text }}</p>
+                   class="note-bubble whitespace-pre-wrap rounded-2xl border px-4 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere]">{{ msg.text }}</p>
                 <span v-if="msg.last" class="text-[11px] text-beige-600">{{ msg.time }}</span>
             </div>
         </div>
