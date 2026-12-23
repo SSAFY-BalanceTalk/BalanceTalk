@@ -4,12 +4,9 @@ import ClaimArt from './ClaimArt.vue'
 import { useLobbyStore } from '../stores/lobby.js'
 import { getRarity } from '../utils/claimArt.js'
 
-// 승리 카드 한 장. 앞면에는 그림과 점수, 뒷면(back)에는 그날의 의견과 요약이 있습니다.
+// 승리 카드 한 장. 그림과 점수를 보여 줍니다.
 // 글자와 여백이 카드 너비를 따라 커지므로 목록과 상세 창에서 같은 모양으로 보입니다.
-const props = defineProps({
-  card: { type: Object, required: true },
-  back: { type: Boolean, default: false },
-})
+const props = defineProps({ card: { type: Object, required: true } })
 
 const { getCategoryLabel } = useLobbyStore()
 const rarity = computed(() => getRarity(props.card.score))
@@ -20,12 +17,6 @@ const PANEL = {
   love: '#F6D5DA', daily: '#D3E4EC', if: '#DDD6EC', work: '#D5E3CC', food: '#F7DDB4', spicy: '#F4C6B2',
 }
 const panel = computed(() => PANEL[props.card.category] ?? '#E8DFD1')
-
-const records = [
-  { key: 'step1Argument', label: '핵심 근거', empty: '제출하지 않았어요.' },
-  { key: 'step2AiSummary', label: '자유토론 AI 요약', empty: '요약이 없어요.' },
-  { key: 'step3Closing', label: '최후 변론', empty: '제출하지 않았어요.' },
-]
 </script>
 
 <template>
@@ -37,28 +28,19 @@ const records = [
                 <p class="tcg-score"><span>AI</span>{{ card.score }}</p>
             </div>
 
-            <template v-if="!back">
-                <div class="tcg-art">
-                    <ClaimArt :text="card.claim" :category="card.category" :image-url="card.imageUrl" />
-                    <div v-if="rarity.key !== 'normal'" :class="'holo-' + rarity.key" class="holo pointer-events-none absolute inset-0"></div>
-                </div>
-                <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
-                <div class="tcg-versus">
-                    <span class="tcg-vs">VS</span>
-                    <p>{{ card.opponentClaim }}</p>
-                </div>
-                <p class="tcg-foot">
-                    <span>{{ raritySymbol[rarity.key] }} {{ rarity.label }}</span>
-                    <span>No.{{ String(card.id).padStart(3, '0') }}</span>
-                </p>
-            </template>
-
-            <dl v-else class="tcg-records" tabindex="0" aria-label="내 의견과 요약">
-                <div v-for="r in records" :key="r.key">
-                    <dt>{{ r.label }}</dt>
-                    <dd :class="{ 'is-empty': !card[r.key] }">{{ card[r.key] || r.empty }}</dd>
-                </div>
-            </dl>
+            <div class="tcg-art">
+                <ClaimArt :text="card.claim" :category="card.category" :image-url="card.imageUrl" />
+                <div v-if="rarity.key !== 'normal'" :class="'holo-' + rarity.key" class="holo pointer-events-none absolute inset-0"></div>
+            </div>
+            <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
+            <div class="tcg-versus">
+                <span class="tcg-vs">VS</span>
+                <p>{{ card.opponentClaim }}</p>
+            </div>
+            <p class="tcg-foot">
+                <span>{{ raritySymbol[rarity.key] }} {{ rarity.label }}</span>
+                <span>No.{{ String(card.id).padStart(3, '0') }}</span>
+            </p>
         </div>
     </div>
 </div>
@@ -175,24 +157,4 @@ const records = [
     font-size: 3.9cqw;
     font-weight: 800;
 }
-.tcg-records {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin-bottom: 3.5cqw;
-    padding: 0 4cqw;
-    border-radius: 1.5cqw;
-    background: rgba(255, 253, 247, 0.88);
-}
-.tcg-records > div { padding: 3.5cqw 0; }
-.tcg-records > div + div { border-top: 1px solid theme('colors.beige.300'); }
-.tcg-records dt { font-size: max(12px, 3.9cqw); font-weight: 900; color: theme('colors.alert.700'); }
-.tcg-records dd {
-    margin-top: 1cqw;
-    font-size: max(13px, 4cqw);
-    line-height: 1.6;
-    white-space: pre-line;
-    overflow-wrap: break-word;
-}
-.tcg-records .is-empty { color: theme('colors.beige.600'); }
 </style>
