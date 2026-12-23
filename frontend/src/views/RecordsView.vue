@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
-import PolaroidFront from '../components/PolaroidFront.vue'
+import TradingCard from '../components/TradingCard.vue'
 import { fetchMyStats } from '../api/user.js'
 import { getGrade } from '../utils/grade.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -146,8 +146,8 @@ const saveNickname = async () => {
                 type="button"
                 @click="selectedCardDetail = card"
                 :aria-label="`${card.claim} 카드 보기`"
-                class="group rounded-md text-left transition duration-200 hover:-translate-y-1">
-                <PolaroidFront :card="card" />
+                class="group rounded-2xl text-left transition duration-200 hover:-translate-y-1">
+                <TradingCard :card="card" />
             </button>
         </div>
     </section>

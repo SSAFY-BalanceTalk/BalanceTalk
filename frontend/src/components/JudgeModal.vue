@@ -153,7 +153,7 @@ const keyMoment = computed(() => {
 
                 <!-- 카드 -->
                 <div v-if="isWinner" class="flex items-center gap-3.5 rounded-2xl border border-olive-600/30 bg-olive-50 p-3">
-                    <div class="h-16 w-14 shrink-0 rounded-sm border border-beige-200 bg-white p-1 pb-3 shadow-card"><ClaimArt :text="winnerClaim" :category="currentRoom?.category" :image-url="topicImages[judgeResult.winnerSide]" /></div>
+                    <div class="h-16 w-[46px] shrink-0 overflow-hidden rounded-md border-[3px] border-[#E3C15A] bg-beige-200 shadow-card"><ClaimArt :text="winnerClaim" :category="currentRoom?.category" :image-url="topicImages[judgeResult.winnerSide]" /></div>
                     <div class="min-w-0 flex-1">
                         <span class="badge mb-1 bg-olive-600 text-white">✨ 승자 카드 획득</span>
                         <p class="truncate text-sm font-extrabold text-beige-900">{{ winnerClaim }}</p>
