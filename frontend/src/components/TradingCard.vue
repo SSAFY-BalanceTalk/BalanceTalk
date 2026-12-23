@@ -4,9 +4,12 @@ import ClaimArt from './ClaimArt.vue'
 import { useLobbyStore } from '../stores/lobby.js'
 import { getRarity } from '../utils/claimArt.js'
 
-// 승리 카드 한 장. 그림과 점수를 보여 줍니다.
+// 승리 카드 한 장. detail이면 포켓몬카드의 기술 칸처럼 그날의 의견과 요약까지 카드 안에 보여 줍니다.
 // 글자와 여백이 카드 너비를 따라 커지므로 목록과 상세 창에서 같은 모양으로 보입니다.
-const props = defineProps({ card: { type: Object, required: true } })
+const props = defineProps({
+  card: { type: Object, required: true },
+  detail: { type: Boolean, default: false },
+})
 
 const { getCategoryLabel } = useLobbyStore()
 const rarity = computed(() => getRarity(props.card.score))
@@ -17,10 +20,16 @@ const PANEL = {
   love: '#F6D5DA', daily: '#D3E4EC', if: '#DDD6EC', work: '#D5E3CC', food: '#F7DDB4', spicy: '#F4C6B2',
 }
 const panel = computed(() => PANEL[props.card.category] ?? '#E8DFD1')
+
+const records = [
+  { key: 'step1Argument', label: '핵심 근거', empty: '제출하지 않았어요.' },
+  { key: 'step2AiSummary', label: '자유토론 AI 요약', empty: '요약이 없어요.' },
+  { key: 'step3Closing', label: '최후 변론', empty: '제출하지 않았어요.' },
+]
 </script>
 
 <template>
-<div class="tcg">
+<div :class="{ 'is-detail': detail }" class="tcg">
     <div :class="'tcg-' + rarity.key" class="tcg-frame">
         <div class="tcg-panel" :style="{ '--panel': panel }">
             <div class="tcg-head">
@@ -33,6 +42,12 @@ const panel = computed(() => PANEL[props.card.category] ?? '#E8DFD1')
                 <div v-if="rarity.key !== 'normal'" :class="'holo-' + rarity.key" class="holo pointer-events-none absolute inset-0"></div>
             </div>
             <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
+            <dl v-if="detail" class="tcg-records">
+                <div v-for="r in records" :key="r.key">
+                    <dt>{{ r.label }}</dt>
+                    <dd :class="{ 'is-empty': !card[r.key] }">{{ card[r.key] || r.empty }}</dd>
+                </div>
+            </dl>
             <div class="tcg-versus">
                 <span class="tcg-vs">VS</span>
                 <p>{{ card.opponentClaim }}</p>
@@ -55,6 +70,9 @@ const panel = computed(() => PANEL[props.card.category] ?? '#E8DFD1')
     color: theme('colors.beige.900');
     text-align: left;
 }
+/* 상세 카드는 글 길이만큼 아래로 길어집니다. */
+.tcg.is-detail { aspect-ratio: auto; }
+.is-detail .tcg-versus { padding: 2.6cqw 0; }
 .tcg-frame {
     height: 100%;
     padding: 4cqw;
@@ -157,4 +175,15 @@ const panel = computed(() => PANEL[props.card.category] ?? '#E8DFD1')
     font-size: 3.9cqw;
     font-weight: 800;
 }
+.tcg-records { padding: 1.5cqw 1cqw 0; }
+.tcg-records > div { padding: 2.6cqw 0; border-bottom: 0.3cqw solid rgba(44, 35, 26, 0.35); }
+.tcg-records dt { font-size: max(12px, 3.9cqw); font-weight: 900; color: theme('colors.alert.700'); }
+.tcg-records dd {
+    margin-top: 1cqw;
+    font-size: max(13px, 4cqw);
+    line-height: 1.6;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+}
+.tcg-records .is-empty { color: theme('colors.beige.700'); }
 </style>
