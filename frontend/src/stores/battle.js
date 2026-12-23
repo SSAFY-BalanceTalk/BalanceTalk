@@ -29,7 +29,6 @@ export const useBattleStore = defineStore('battle', () => {
   })
   const currentPhase = ref(1)
   const phaseTimeLeft = ref(20)
-  const timeLeft = ref(170)
   let timer = null
   let revealTimer = null
   const revealElapsed = ref(0) // 연출이 시작된 뒤 지난 시간(ms). 새로고침하면 이 지점부터 이어서 보여 줍니다.
@@ -46,6 +45,18 @@ export const useBattleStore = defineStore('battle', () => {
 
   const mySide = ref('A')
   const opponentSide = computed(() => mySide.value === 'A' ? 'B' : 'A')
+  // 경기 상대의 닉네임. 결과를 보는 동안 상대가 나가거나 다른 사람이 들어와도 바뀌지 않게 경기 중에 적어 둡니다.
+  const rivalName = ref('')
+  // 입장별 닉네임. 닉네임은 중복될 수 있어서 둘이 같으면 (나)·(상대)를 붙입니다.
+  const playerNames = computed(() => {
+    const mine = auth.currentUser.nickname
+    const rival = rivalName.value || '상대'
+    const same = mine === rival
+    return {
+      [mySide.value]: same ? `${mine}(나)` : mine,
+      [opponentSide.value]: same ? `${rival}(상대)` : rival,
+    }
+  })
   const openingArguments = ref(emptySides())
   const closingArguments = ref(emptySides())
   const chatInput = ref('')
@@ -57,12 +68,6 @@ export const useBattleStore = defineStore('battle', () => {
   const judgeResult = ref(null)
   const judgeErrorMessage = ref('')
   const isJudgeModalOpen = ref(false)
-
-  const formattedTimer = computed(() => {
-    const m = String(Math.floor(timeLeft.value / 60)).padStart(2, '0')
-    const s = String(timeLeft.value % 60).padStart(2, '0')
-    return `${m}:${s}`
-  })
 
   const phaseGuideText = computed(() => {
     if (currentPhase.value === 1) return '1단계 · 핵심 근거 1회 작성'
@@ -115,6 +120,7 @@ export const useBattleStore = defineStore('battle', () => {
     const finished = ['FINISHED', 'JUDGMENT_FAILED'].includes(game.status)
     battleTopic.value = { ...game, id: game.topicId }
     mySide.value = game.mySide
+    if (!finished) rivalName.value = opponentName.value || rivalName.value
     const { summary, result } = game.review ?? {}
     if (summary) {
       aiMidSummary.value = { sideASummary: summary.summaryA, sideBSummary: summary.summaryB }
@@ -153,9 +159,6 @@ export const useBattleStore = defineStore('battle', () => {
         stage.value = 'playing'
       }
       phaseTimeLeft.value = Math.max(0, Math.ceil((end - Math.max(now, revealEnd)) / 1000))
-      timeLeft.value = phaseTimeLeft.value
-        + (currentPhase.value < 2 ? phaseDurations.value.step2 : 0)
-        + (currentPhase.value < 3 ? phaseDurations.value.step3 : 0)
       if (!phaseTimeLeft.value) stop()
     }
     stop()
@@ -182,12 +185,12 @@ export const useBattleStore = defineStore('battle', () => {
   }
 
   return {
-    currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft, timeLeft,
-    mySide, opponentSide, openingArguments, closingArguments,
+    currentRoom, battleTopic, topicImages, phaseDurations, currentPhase, phaseTimeLeft,
+    mySide, opponentSide, playerNames, openingArguments, closingArguments,
     aiMidSummary, judgeStatus, judgeResult, judgeErrorMessage,
     chatInput, chatMessages, isJudgeModalOpen,
     stage, revealElapsed, opponentJoined, opponentReady, meReady, isHost,
-    opponentName, formattedTimer, phaseGuideText, phaseInputPlaceholder,
+    opponentName, phaseGuideText, phaseInputPlaceholder,
     syncGame, toggleReady, stop, closeJudgeModal, findStatement,
   }
 })

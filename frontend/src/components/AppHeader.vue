@@ -45,7 +45,7 @@ const logout = async () => {
             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-800 text-[11px] font-black tracking-tighter text-beige-50 transition group-hover:rotate-[-6deg]">
                 VS
             </span>
-            <span class="text-base font-black tracking-tight text-beige-900 sm:text-lg">BALANCE GAME</span>
+            <span class="text-base font-black tracking-tight text-beige-900 sm:text-lg">BALANCE TALK</span>
             <span class="hidden rounded-full border border-forest-800/20 bg-forest-800/5 px-2 py-0.5 text-[11px] font-bold text-forest-800 sm:inline-block">
                 1대1 논리배틀
             </span>

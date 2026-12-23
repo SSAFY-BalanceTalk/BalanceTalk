@@ -84,53 +84,53 @@ const guideText = computed(() => {
         <button @click="renewCode" class="btn btn-sm btn-ghost" title="새 코드를 만들면 예전 코드는 쓸 수 없어요">↻ 새 코드</button>
     </div>
 
-    <!-- 플레이어 + 주제 카드 -->
+    <!-- 플레이어 + 주제 카드: 상대는 왼쪽, 나는 오른쪽 -->
     <div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3 sm:gap-5">
-
-        <!-- 나 -->
-        <div class="flex flex-col gap-3">
-            <div class="flex items-center gap-3 rounded-2xl border border-tide-200 bg-tide-50 p-3">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tide-600 text-sm font-black text-white">
-                    {{ currentUser.nickname.charAt(0) }}
-                </span>
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-extrabold text-beige-900">{{ currentUser.nickname }} <span class="text-xs font-bold text-tide-600">(나)</span></p>
-                    <p class="text-[11px] font-bold" :class="isHost || meReady ? 'text-olive-700' : 'text-beige-500'">
-                        {{ (isHost ? '방장 · ' : '') + (meReady ? '✓ 준비 완료' : '준비 전') }}
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-tide-200 bg-[repeating-linear-gradient(135deg,#EFF4F7_0_10px,#DDE8EF_10px_20px)] shadow-card">
-                <span class="text-5xl font-black text-tide-500/60">?</span>
-                <span class="text-[11px] font-bold text-tide-700/70">A측 주장</span>
-            </div>
-        </div>
-
-        <span class="mt-28 text-lg font-black italic text-beige-400 sm:mt-36 sm:text-2xl">VS</span>
 
         <!-- 상대 -->
         <div class="flex flex-col gap-3">
             <div
-                :class="opponentJoined ? 'border-clay-200 bg-clay-50' : 'border-dashed border-beige-300 bg-beige-100/50'"
+                :class="opponentJoined ? 'border-beige-300 bg-beige-100' : 'border-dashed border-beige-300 bg-beige-100/50'"
                 class="flex items-center gap-3 rounded-2xl border p-3 transition">
                 <span
-                    :class="opponentJoined ? 'bg-clay-600 text-white' : 'animate-pulse bg-beige-200 text-beige-400'"
+                    :class="opponentJoined ? 'border border-beige-300 bg-beige-50 text-beige-900' : 'animate-pulse bg-beige-200 text-beige-400'"
                     class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-black">
                     {{ opponentJoined ? opponentName.charAt(0) : '?' }}
                 </span>
                 <div class="min-w-0">
                     <p class="truncate text-sm font-extrabold text-beige-900">{{ opponentJoined ? opponentName : '기다리는 중…' }}</p>
-                    <p v-if="opponentJoined" class="text-[11px] font-bold" :class="opponentReady ? 'text-olive-700' : 'text-beige-500'">
+                    <p v-if="opponentJoined" class="text-[11px] font-bold" :class="opponentReady ? 'text-olive-700' : 'text-beige-600'">
                         {{ (!isHost ? '방장 · ' : '') + (opponentReady ? '✓ 준비 완료' : '준비 중') }}
                     </p>
                     <p v-else class="text-[11px] text-beige-500">빈 자리</p>
                 </div>
             </div>
 
-            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-clay-200 bg-[repeating-linear-gradient(135deg,#F9F0EC_0_10px,#F2DFD6_10px_20px)] shadow-card">
-                <span class="text-5xl font-black text-clay-500/60">?</span>
-                <span class="text-[11px] font-bold text-clay-700/70">B측 주장</span>
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-beige-300 bg-[repeating-linear-gradient(135deg,#F4EFE6_0_10px,#E8DFD1_10px_20px)] shadow-card">
+                <span class="text-5xl font-black text-beige-500/70">?</span>
+                <span class="text-[11px] font-bold text-beige-700">상대 주장</span>
+            </div>
+        </div>
+
+        <span class="mt-28 text-lg font-black italic text-beige-400 sm:mt-36 sm:text-2xl">VS</span>
+
+        <!-- 나 -->
+        <div class="flex flex-col gap-3">
+            <div class="flex items-center flex-row-reverse gap-3 rounded-2xl border border-tide-800 bg-tide-800 p-3 text-right text-white">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tide-100 text-sm font-black text-tide-800">
+                    {{ currentUser.nickname.charAt(0) }}
+                </span>
+                <div class="min-w-0">
+                    <p class="truncate text-sm font-extrabold">{{ currentUser.nickname }} <span class="text-xs font-bold text-tide-200">(나)</span></p>
+                    <p class="text-[11px] font-bold text-tide-100">
+                        {{ (isHost ? '방장 · ' : '') + (meReady ? '✓ 준비 완료' : '준비 전') }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-tide-800 bg-[repeating-linear-gradient(135deg,#273F54_0_10px,#2E4A62_10px_20px)] shadow-card">
+                <span class="text-5xl font-black text-tide-200/70">?</span>
+                <span class="text-[11px] font-bold text-tide-100">나의 주장</span>
             </div>
         </div>
     </div>

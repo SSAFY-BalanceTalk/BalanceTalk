@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { watch } from 'vue'
 import { STEP_OPTIONS, useLobbyStore } from '../stores/lobby.js'
 import { useUiStore } from '../stores/ui.js'
+import TopicSelect from './TopicSelect.vue'
 
 const router = useRouter()
 const lobby = useLobbyStore()
@@ -44,8 +45,9 @@ const stepFields = [
 <template>
 <Transition name="modal">
 <div v-if="isCreateModalOpen" @click.self="isCreateModalOpen = false" class="modal-backdrop">
-    <div class="modal-panel max-w-md">
-        <div class="modal-header">
+    <!-- 방을 만들 때는 고르는 내용이 바뀌어도 창 크기가 그대로입니다. 화면이 낮으면 가운데만 스크롤되고 아래 버튼은 늘 보입니다. -->
+    <div :class="editing === 'create' ? 'h-[50rem]' : ''" class="modal-panel flex max-h-full max-w-md flex-col">
+        <div class="modal-header shrink-0">
             <div>
                 <h3 class="text-lg font-black tracking-tight text-beige-900">{{ editing === 'create' ? '방 만들기' : editing === 'settings' ? '방 설정' : '공개 설정' }}</h3>
                 <p class="text-xs text-beige-600">{{ editing === 'access' ? '공개 여부와 입장 비밀번호를 설정하세요.' : '주제와 단계별 시간을 정해 주세요.' }}</p>
@@ -55,7 +57,7 @@ const stepFields = [
             </button>
         </div>
 
-        <div class="space-y-5 px-6 py-5">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
             <template v-if="editing !== 'access'">
             <div>
                 <label for="room-title" class="field-label">방 제목</label>
@@ -102,24 +104,10 @@ const stepFields = [
                     게임이 시작될 때 {{ getTopicsByCategory(newRoomForm.category).length }}개 주제 중 하나가 뽑혀요.
                 </p>
 
-                <div v-else class="mt-2 max-h-44 space-y-1.5 overflow-y-auto pr-1">
-                    <label
-                        v-for="topic in getTopicsByCategory(newRoomForm.category)"
-                        :key="topic.id"
-                        :class="newRoomForm.topicId === topic.id
-                            ? 'border-olive-600 bg-olive-50'
-                            : 'border-beige-200 bg-white/60 hover:border-beige-300'"
-                        class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs transition">
-                        <input v-model="newRoomForm.topicId" type="radio" :value="topic.id" class="sr-only">
-                        <span
-                            :class="newRoomForm.topicId === topic.id ? 'border-olive-600 bg-olive-600' : 'border-beige-300 bg-white'"
-                            class="h-3.5 w-3.5 shrink-0 rounded-full border-2 ring-2 ring-inset ring-white"></span>
-                        <span class="min-w-0 flex-1 font-bold text-tide-800">{{ topic.sideA }}</span>
-                        <span class="shrink-0 text-[10px] font-black italic text-beige-400">VS</span>
-                        <span class="min-w-0 flex-1 text-right font-bold text-clay-800">{{ topic.sideB }}</span>
-                    </label>
-                    <p class="px-1 pt-0.5 text-[11px] text-beige-500">고른 주제는 로비에 공개되지 않고, 입장한 사람에게만 보여요.</p>
-                </div>
+                <template v-else>
+                    <TopicSelect v-model="newRoomForm.topicId" :topics="getTopicsByCategory(newRoomForm.category)" class="mt-2" />
+                    <p class="mt-2 text-[11px] text-beige-500">고른 주제는 로비에 공개되지 않고, 입장한 사람에게만 보여요.</p>
+                </template>
             </div>
 
             </template>
@@ -174,8 +162,8 @@ const stepFields = [
             </div>
         </div>
 
-        <p v-if="editing === 'settings' && newRoomError" class="px-6 text-sm text-clay-600">{{ newRoomError }}</p>
-        <div class="flex gap-2 border-t border-beige-200 bg-beige-100/50 px-6 py-4">
+        <p v-if="editing === 'settings' && newRoomError" class="shrink-0 px-6 pb-3 text-sm text-clay-600">{{ newRoomError }}</p>
+        <div class="flex shrink-0 gap-2 border-t border-beige-200 bg-beige-100/50 px-6 py-4">
             <button @click="isCreateModalOpen = false" class="btn btn-lg btn-soft flex-1 rounded-xl">취소</button>
             <button @click="createRoom" :disabled="!!newRoomError || lobby.busy" :title="newRoomError" class="btn btn-lg btn-primary flex-[2] rounded-xl">{{ editing === 'create' ? '생성하고 입장' : '저장하기' }}</button>
         </div>
