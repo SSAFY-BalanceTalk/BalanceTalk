@@ -4,11 +4,11 @@ import ClaimArt from './ClaimArt.vue'
 import { useLobbyStore } from '../stores/lobby.js'
 import { getRarity } from '../utils/claimArt.js'
 
-// 승리 카드 한 장. detail이면 포켓몬카드의 기술 칸처럼 그날의 의견과 요약까지 카드 안에 보여 줍니다.
+// 승리 카드 한 장. 앞면에는 그림과 점수, 뒷면(back)에는 그날의 의견과 요약이 있습니다.
 // 글자와 여백이 카드 너비를 따라 커지므로 목록과 상세 창에서 같은 모양으로 보입니다.
 const props = defineProps({
   card: { type: Object, required: true },
-  detail: { type: Boolean, default: false },
+  back: { type: Boolean, default: false },
 })
 
 const { getCategoryLabel } = useLobbyStore()
@@ -29,7 +29,7 @@ const records = [
 </script>
 
 <template>
-<div :class="{ 'is-detail': detail }" class="tcg">
+<div class="tcg">
     <div :class="'tcg-' + rarity.key" class="tcg-frame">
         <div class="tcg-panel" :style="{ '--panel': panel }">
             <div class="tcg-head">
@@ -37,25 +37,28 @@ const records = [
                 <p class="tcg-score"><span>AI</span>{{ card.score }}</p>
             </div>
 
-            <div class="tcg-art">
-                <ClaimArt :text="card.claim" :category="card.category" :image-url="card.imageUrl" />
-                <div v-if="rarity.key !== 'normal'" :class="'holo-' + rarity.key" class="holo pointer-events-none absolute inset-0"></div>
-            </div>
-            <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
-            <dl v-if="detail" class="tcg-records">
+            <template v-if="!back">
+                <div class="tcg-art">
+                    <ClaimArt :text="card.claim" :category="card.category" :image-url="card.imageUrl" />
+                    <div v-if="rarity.key !== 'normal'" :class="'holo-' + rarity.key" class="holo pointer-events-none absolute inset-0"></div>
+                </div>
+                <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
+                <div class="tcg-versus">
+                    <span class="tcg-vs">VS</span>
+                    <p>{{ card.opponentClaim }}</p>
+                </div>
+                <p class="tcg-foot">
+                    <span>{{ raritySymbol[rarity.key] }} {{ rarity.label }}</span>
+                    <span>No.{{ String(card.id).padStart(3, '0') }}</span>
+                </p>
+            </template>
+
+            <dl v-else class="tcg-records" tabindex="0" aria-label="내 의견과 요약">
                 <div v-for="r in records" :key="r.key">
                     <dt>{{ r.label }}</dt>
                     <dd :class="{ 'is-empty': !card[r.key] }">{{ card[r.key] || r.empty }}</dd>
                 </div>
             </dl>
-            <div class="tcg-versus">
-                <span class="tcg-vs">VS</span>
-                <p>{{ card.opponentClaim }}</p>
-            </div>
-            <p class="tcg-foot">
-                <span>{{ raritySymbol[rarity.key] }} {{ rarity.label }}</span>
-                <span>No.{{ String(card.id).padStart(3, '0') }}</span>
-            </p>
         </div>
     </div>
 </div>
@@ -70,9 +73,6 @@ const records = [
     color: theme('colors.beige.900');
     text-align: left;
 }
-/* 상세 카드는 글 길이만큼 아래로 길어집니다. */
-.tcg.is-detail { aspect-ratio: auto; }
-.is-detail .tcg-versus { padding: 2.6cqw 0; }
 .tcg-frame {
     height: 100%;
     padding: 4cqw;
@@ -175,8 +175,17 @@ const records = [
     font-size: 3.9cqw;
     font-weight: 800;
 }
-.tcg-records { padding: 1.5cqw 1cqw 0; }
-.tcg-records > div { padding: 2.6cqw 0; border-bottom: 0.3cqw solid rgba(44, 35, 26, 0.35); }
+.tcg-records {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-bottom: 3.5cqw;
+    padding: 0 4cqw;
+    border-radius: 1.5cqw;
+    background: rgba(255, 253, 247, 0.88);
+}
+.tcg-records > div { padding: 3.5cqw 0; }
+.tcg-records > div + div { border-top: 1px solid theme('colors.beige.300'); }
 .tcg-records dt { font-size: max(12px, 3.9cqw); font-weight: 900; color: theme('colors.alert.700'); }
 .tcg-records dd {
     margin-top: 1cqw;
@@ -185,5 +194,5 @@ const records = [
     white-space: pre-line;
     overflow-wrap: break-word;
 }
-.tcg-records .is-empty { color: theme('colors.beige.700'); }
+.tcg-records .is-empty { color: theme('colors.beige.600'); }
 </style>

@@ -131,7 +131,7 @@ const saveNickname = async () => {
                     승리 카드 <span class="text-beige-500">{{ collectedCards.length }}</span>
                 </h3>
             </div>
-            <p class="hidden text-xs text-beige-600 sm:block">카드를 누르면 그날의 의견을 다시 볼 수 있어요</p>
+            <p class="hidden text-xs text-beige-600 sm:block">카드를 눌러 뒤집으면 그날의 의견을 다시 볼 수 있어요</p>
         </div>
 
         <div v-if="collectedCards.length === 0" class="rounded-3xl border border-dashed border-beige-300 bg-beige-100/50 px-6 py-14 text-center">
