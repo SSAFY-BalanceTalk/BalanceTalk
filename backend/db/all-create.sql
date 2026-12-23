@@ -206,6 +206,7 @@ CREATE TABLE collected_cards
     my_claim           VARCHAR(50)  NOT NULL,
     my_claim_image_url VARCHAR(255) NULL,
     opponent_claim     VARCHAR(50)  NOT NULL,
+    opponent_nickname  VARCHAR(12)  NULL, -- 획득 당시 상대 닉네임
     score              TINYINT      NOT NULL,
     opening_argument   VARCHAR(500) NULL,
     ai_summary         VARCHAR(500) NULL,

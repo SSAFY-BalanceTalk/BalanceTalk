@@ -16,6 +16,8 @@ import com.ssafy.domain.judgment.model.StageSummary;
 import com.ssafy.domain.topic.mapper.CategoryMapper;
 import com.ssafy.domain.topic.mapper.TopicMapper;
 import com.ssafy.domain.topic.model.Topic;
+import com.ssafy.domain.user.mapper.UserMapper;
+import com.ssafy.domain.user.model.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -33,6 +35,7 @@ public class JudgmentServiceImpl implements JudgmentService {
     private final StageSummaryMapper stageSummaryMapper;
     private final CategoryMapper categoryMapper;
     private final TopicMapper topicMapper;
+    private final UserMapper userMapper;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -87,6 +90,7 @@ public class JudgmentServiceImpl implements JudgmentService {
     private CardCreateCommand toWinnerCard(GameJudgmentData data, Verdict verdict) {
         boolean aWon = "A".equals(verdict.winnerSide());
         PlayerDebateData winner = winner(data, verdict);
+        PlayerDebateData loser = aWon ? data.playerB() : data.playerA();
         String categoryName = categoryMapper.getCategoryNameByTopicId(data.topicId())
                 .orElseThrow(() -> new IllegalStateException("주제의 카테고리를 찾을 수 없습니다."));
 
@@ -98,6 +102,7 @@ public class JudgmentServiceImpl implements JudgmentService {
                 data.question(),
                 aWon ? data.sideALabel() : data.sideBLabel(),
                 aWon ? data.sideBLabel() : data.sideALabel(),
+                userMapper.getUserById(loser.userId()).map(User::getNickname).orElse(null),
                 winnerImageUrl(data.topicId(), aWon),
                 verdict.winnerScore(),
                 winner.openingArgument(),

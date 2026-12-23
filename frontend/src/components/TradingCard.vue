@@ -2,17 +2,19 @@
 import { computed } from 'vue'
 import ClaimArt from './ClaimArt.vue'
 import { useLobbyStore } from '../stores/lobby.js'
-import { getRarity } from '../utils/claimArt.js'
+import { getRarity } from '../utils/cardStack.js'
 
 // 승리 카드 한 장. 앞면에는 그림과 점수, 뒷면(back)에는 그날의 의견과 요약이 있습니다.
 // 글자와 여백이 카드 너비를 따라 커지므로 목록과 상세 창에서 같은 모양으로 보입니다.
 const props = defineProps({
   card: { type: Object, required: true },
   back: { type: Boolean, default: false },
+  count: { type: Number, default: 1 }, // 같은 카드를 모은 장수. 등급이 됩니다
+  stacked: { type: Boolean, default: false }, // 도감 목록에서 겹쳐 놓은 모양으로 보여 줍니다
 })
 
 const { getCategoryLabel } = useLobbyStore()
-const rarity = computed(() => getRarity(props.card.score))
+const rarity = computed(() => getRarity(props.count))
 const raritySymbol = { legend: '★', rare: '◆', normal: '●' }
 
 // 카드 바탕색은 카테고리마다 다릅니다.
@@ -30,6 +32,10 @@ const records = [
 
 <template>
 <div class="tcg">
+    <template v-if="stacked && count > 1">
+        <div v-for="n in Math.min(count - 1, 2)" :key="n" :class="['tcg-' + rarity.key, 'tcg-under-' + n]" class="tcg-under"></div>
+        <span class="tcg-count">{{ count }}장</span>
+    </template>
     <div :class="'tcg-' + rarity.key" class="tcg-frame">
         <div class="tcg-panel" :style="{ '--panel': panel }">
             <div class="tcg-head">
@@ -45,7 +51,10 @@ const records = [
                 <p class="tcg-strip">{{ getCategoryLabel(card.category) }}<span>{{ card.acquiredAt }}</span></p>
                 <div class="tcg-versus">
                     <span class="tcg-vs">VS</span>
-                    <p>{{ card.opponentClaim }}</p>
+                    <div class="min-w-0">
+                        <p>{{ card.opponentClaim }}</p>
+                        <p v-if="card.opponentNickname" class="tcg-rival">상대 · {{ card.opponentNickname }}</p>
+                    </div>
                 </div>
                 <p class="tcg-foot">
                     <span>{{ raritySymbol[rarity.key] }} {{ rarity.label }}</span>
@@ -67,6 +76,7 @@ const records = [
 <style scoped>
 /* 1cqw는 카드 너비의 1%입니다. */
 .tcg {
+    position: relative;
     container-type: inline-size;
     width: 100%;
     aspect-ratio: 63 / 88;
@@ -74,10 +84,32 @@ const records = [
     text-align: left;
 }
 .tcg-frame {
+    position: relative;
     height: 100%;
     padding: 4cqw;
     border-radius: 5cqw;
     box-shadow: theme('boxShadow.lift');
+}
+.tcg-under {
+    position: absolute;
+    inset: 0;
+    border-radius: 5cqw;
+    box-shadow: 0 0 0 0.4cqw rgba(44, 35, 26, 0.35);
+}
+.tcg-under-1 { transform: translate(1.2cqw, 1.2cqw); }
+.tcg-under-2 { transform: translate(2.4cqw, 2.4cqw); }
+.tcg-count {
+    position: absolute;
+    z-index: 1;
+    top: -3cqw;
+    right: -1.5cqw;
+    padding: 1.4cqw 4cqw;
+    border-radius: 99px;
+    background: theme('colors.alert.700');
+    color: #fff;
+    font-size: max(13px, 5cqw);
+    font-weight: 900;
+    box-shadow: theme('boxShadow.card');
 }
 .tcg-normal { background: #E3C15A; }
 .tcg-rare { background: linear-gradient(135deg, #8E9CA8, #E9EEF2 30%, #A3B0BB 55%, #F4F7F9 75%, #8E9CA8); }
@@ -152,6 +184,12 @@ const records = [
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+}
+.tcg-versus .tcg-rival {
+    margin-top: 0.4cqw;
+    font-size: 3.9cqw;
+    font-weight: 700;
+    -webkit-line-clamp: 1;
 }
 .tcg-vs {
     display: grid;

@@ -8,7 +8,7 @@ import { useUiStore } from './ui.js'
 // 카드는 서버가 AI 판정 뒤에 만들어 줍니다. 프론트에서 카드를 저장하는 API는 없습니다.
 export const useCardStore = defineStore('cards', () => {
   const collectedCards = ref([])
-  const selectedCardDetail = ref(null)
+  const selectedStack = ref(null) // 상세 창에서 보고 있는 같은 카드 묶음
 
   const loadMyCards = async () => {
     try {
@@ -26,9 +26,9 @@ export const useCardStore = defineStore('cards', () => {
       loadMyCards()
     } else {
       collectedCards.value = []
-      selectedCardDetail.value = null
+      selectedStack.value = null
     }
   }, { immediate: true })
 
-  return { collectedCards, selectedCardDetail, loadMyCards }
+  return { collectedCards, selectedStack, loadMyCards }
 })

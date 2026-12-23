@@ -11,6 +11,7 @@ const toCard = (c) => ({
   topicQuestion: c.topicQuestion,
   claim: c.myClaim,
   opponentClaim: c.opponentClaim,
+  opponentNickname: c.opponentNickname, // 상대 닉네임을 저장하기 전에 받은 카드는 null일 수 있습니다
   imageUrl: c.myClaimImageUrl, // 없으면 null → ClaimArt 그림으로 대신 보여 줍니다
   score: c.score,
   acquiredAt: toDateLabel(c.acquiredAt),

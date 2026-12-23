@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import TradingCard from '../components/TradingCard.vue'
 import { fetchMyStats } from '../api/user.js'
 import { getGrade } from '../utils/grade.js'
+import { stackCards } from '../utils/cardStack.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useCardStore } from '../stores/cards.js'
 import { useUiStore } from '../stores/ui.js'
@@ -15,7 +16,8 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const { currentUser, isLoggedIn } = storeToRefs(auth)
 const cardStore = useCardStore()
-const { selectedCardDetail, collectedCards } = storeToRefs(cardStore)
+const { selectedStack, collectedCards } = storeToRefs(cardStore)
+const stacks = computed(() => stackCards(collectedCards.value))
 
 // 로그아웃하면 로비로 돌아갑니다.
 watch(isLoggedIn, (loggedIn) => { if (!loggedIn) router.replace({ name: 'lobby' }) })
@@ -127,10 +129,10 @@ const saveNickname = async () => {
             <div>
                 <p class="text-xs font-bold tracking-[0.2em] text-olive-700">COLLECTION</p>
                 <h3 class="mt-1 text-xl font-extrabold tracking-tight text-beige-900">
-                    승리 카드 <span class="text-beige-500">{{ collectedCards.length }}</span>
+                    승리 카드 <span class="text-beige-500">{{ stacks.length }}종</span>
                 </h3>
             </div>
-            <p class="hidden text-xs text-beige-600 sm:block">카드를 눌러 뒤집으면 그날의 의견을 다시 볼 수 있어요</p>
+            <p class="hidden text-xs text-beige-600 sm:block">같은 카드를 3장 모으면 RARE, 5장 모으면 LEGEND가 돼요</p>
         </div>
 
         <div v-if="collectedCards.length === 0" class="rounded-3xl border border-dashed border-beige-300 bg-beige-100/50 px-6 py-14 text-center">
@@ -138,15 +140,15 @@ const saveNickname = async () => {
             <p class="mt-1 text-sm text-beige-600">대전에서 승리하면 내 주장이 카드로 남습니다.</p>
         </div>
 
-        <div v-else class="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
+        <div v-else class="grid grid-cols-1 gap-x-6 gap-y-9 pt-2 sm:grid-cols-2 md:grid-cols-3">
             <button
-                v-for="card in collectedCards"
-                :key="card.id"
+                v-for="stack in stacks"
+                :key="stack.key"
                 type="button"
-                @click="selectedCardDetail = card"
-                :aria-label="`${card.claim} 카드 보기`"
+                @click="selectedStack = stack.cards"
+                :aria-label="`${stack.cards[0].claim} 카드 ${stack.cards.length}장 보기`"
                 class="note-pin group rounded-2xl text-left transition duration-200 hover:-translate-y-1">
-                <TradingCard :card="card" />
+                <TradingCard :card="stack.cards[0]" :count="stack.cards.length" stacked />
             </button>
         </div>
     </section>

@@ -161,12 +161,6 @@ export function pickMotif(text, category) {
   return FALLBACK_MOTIFS[hashString(text) % FALLBACK_MOTIFS.length]
 }
 
-export function getRarity(score) {
-  if (score >= 90) return { key: 'legend', label: 'LEGEND' }
-  if (score >= 85) return { key: 'rare', label: 'RARE' }
-  return { key: 'normal', label: 'NORMAL' }
-}
-
 export function buildClaimArt(text, category, side) {
   const seed = hashString(`${text}|${category || ''}`)
   const rand = seededRandom(seed)
