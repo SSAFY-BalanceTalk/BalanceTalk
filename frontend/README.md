@@ -24,11 +24,14 @@ npm run dev
 | `src/stores/` | Pinia 스토어: `auth` 로그인, `lobby` 카테고리·주제·방, `battle` 배틀 진행, `cards` 카드도감, `ui` 모달·토스트 |
 | `src/utils/claimArt.js` | 주장 문장으로 카드 그림과 등급을 정하는 로직 |
 | `src/assets/main.css` | Tailwind 진입점, 공통 컴포넌트 클래스(`btn`, `field`, `badge`, `modal-*` 등), 전환 효과 |
-| `tailwind.config.js` | 색상 토큰(beige·olive·forest, A측 `tide`, B측 `clay`), 그림자, 애니메이션 |
+| `src/assets/notebook.css` | 모눈 공책 디자인: 연필 테두리(`sketch`), 마스킹 테이프(`tape`), 크레용 버튼, 손글씨 제목 |
+| `src/components/decor/` | 로비 낙서, 풀밭, 크레용 제목, 연필·크레용 질감 필터 |
+| `tailwind.config.js` | 색상 토큰(beige·olive·forest·tide·clay), 글꼴(sans·hand·crayon·logo), 그림자, 애니메이션 |
 
 ## 디자인 규칙
 
-- 기본 톤은 베이지·올리브·포레스트이고, A측(나)은 `tide`(차분한 블루), B측(상대)은 `clay`(테라코타)로 구분합니다.
+- 기본 톤은 크림색 모눈 공책에 파란 연필과 크레용입니다. 나는 항상 오른쪽 `tide`(네이비), 상대는 왼쪽 `beige-100`(아이보리)입니다. 색 이름은 예전 그대로 두고 값만 바꿔서 `beige-600` 이상은 파란 계열이고 `olive`는 초록입니다.
+- 상자에 연필 테두리를 두르려면 `sketch`를 붙입니다.
 - 버튼은 `btn` + 크기(`btn-sm`/`btn-md`/`btn-lg`) + 종류(`btn-primary`/`btn-dark`/`btn-soft`/`btn-outline`/`btn-ghost`)로 조합합니다.
 - 입력창은 `field`, 라벨은 `field-label`, 작은 표식은 `badge`, 모달은 `modal-backdrop` + `modal-panel`을 씁니다.
 

@@ -22,7 +22,7 @@ const cards = computed(() => [
 </script>
 
 <template>
-<section class="reveal" :style="{ '--elapsed': elapsed }" aria-label="주제 공개">
+<section class="reveal note-reveal" :style="{ '--elapsed': elapsed }" aria-label="주제 공개">
     <div class="reveal-half reveal-half-opponent"></div>
     <div class="reveal-half reveal-half-mine"></div>
 
@@ -33,7 +33,7 @@ const cards = computed(() => [
     </div>
 
     <div class="reveal-stage">
-        <article v-for="card in cards" :key="card.side" class="reveal-card" :class="card.mine ? 'reveal-card-mine' : 'reveal-card-opponent'">
+        <article v-for="card in cards" :key="card.side" class="reveal-card note-reveal-card" :class="card.mine ? 'reveal-card-mine' : 'reveal-card-opponent'">
             <div class="aspect-square w-full overflow-hidden">
                 <ClaimArt :text="card.claim" :category="currentRoom.category" :side="card.side" :image-url="card.image" />
             </div>

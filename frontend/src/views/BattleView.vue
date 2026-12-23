@@ -118,7 +118,7 @@ const skipText = computed(() => {
     </section>
 
     <!-- 스크롤해도 두 주장과 남은 시간은 상단에 고정돼요 -->
-    <div class="sticky top-16 z-30 -mx-4 flex flex-col gap-2 bg-beige-50/95 px-4 py-2 backdrop-blur-md sm:gap-4">
+    <div class="sticky top-16 z-30 -mx-4 flex flex-col gap-2 note-sticky px-4 py-2 sm:gap-4">
     <ClaimBar />
 
     <!-- 단계 진행: 휴대폰에서는 지금 단계만 보여요. 건너뛰기는 진행 중인 단계 안에 있어요 -->

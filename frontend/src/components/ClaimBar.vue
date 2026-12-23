@@ -29,14 +29,14 @@ const claimSize = computed(() => {
     <div class="col-span-2 row-start-1 flex min-w-0 flex-col items-center justify-center gap-0.5 text-center sm:col-span-1 sm:col-start-2">
         <h2 class="text-balance text-base font-black leading-snug sm:text-lg">{{ battleTopic.question }}</h2>
         <p v-if="battleTopic.assumptions" class="text-balance text-xs text-beige-700">{{ battleTopic.assumptions }}</p>
-        <span class="hidden text-xl font-black italic text-beige-600 sm:block" aria-hidden="true">VS</span>
+        <span class="note-vs hidden text-xl font-black italic text-beige-600 sm:block" aria-hidden="true">VS</span>
     </div>
 
     <div v-for="card in cards" :key="card.side"
          :class="card.mine
              ? 'flex-row-reverse border-tide-800 bg-tide-800 text-right text-white ring-2 ring-tide-200 sm:col-start-3 sm:ring-4'
              : 'border-beige-300 bg-beige-100 text-beige-900 sm:col-start-1'"
-         class="flex min-w-0 items-center gap-2.5 rounded-2xl border p-2 sm:row-start-1 sm:gap-4 sm:p-3">
+         class="sketch flex min-w-0 items-center gap-2.5 rounded-2xl border p-2 sm:row-start-1 sm:gap-4 sm:p-3">
         <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl sm:h-20 sm:w-20">
             <ClaimArt :text="card.claim" :category="currentRoom.category" :side="card.side" :image-url="topicImages[card.side]" />
         </div>

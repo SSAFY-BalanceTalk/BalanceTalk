@@ -37,15 +37,15 @@ const logout = async () => {
 </script>
 
 <template>
-<header class="sticky top-0 z-40 border-b border-beige-200/80 bg-beige-50/85 backdrop-blur-md">
+<header class="note-header sticky top-0 z-40 border-b border-beige-200/80 bg-beige-50/85 backdrop-blur-md">
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
 
         <!-- 로고 -->
         <a href="#" @click.prevent="goTo('lobby')" class="group flex items-center gap-2.5">
-            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-forest-800 text-[11px] font-black tracking-tighter text-beige-50 transition group-hover:rotate-[-6deg]">
+            <span class="flex h-8 w-8 items-center justify-center rounded-lg note-logo bg-forest-800 text-[11px] font-black tracking-tighter text-beige-50 transition group-hover:rotate-[-6deg]">
                 VS
             </span>
-            <span class="text-base font-black tracking-tight text-beige-900 sm:text-lg">BALANCE TALK</span>
+            <span class="note-wordmark text-base font-black tracking-tight text-beige-900 sm:text-lg">BALANCE TALK</span>
             <span class="hidden rounded-full border border-forest-800/20 bg-forest-800/5 px-2 py-0.5 text-[11px] font-bold text-forest-800 sm:inline-block">
                 1대1 논리배틀
             </span>
@@ -102,7 +102,7 @@ const logout = async () => {
     </div>
 
     <!-- 모바일 메뉴 -->
-    <div v-if="isMobileMenuOpen" class="animate-fade-up space-y-1 border-t border-beige-200 bg-beige-50 px-4 pb-5 pt-3 md:hidden">
+    <div v-if="isMobileMenuOpen" class="note-mobile-menu animate-fade-up space-y-1 border-t border-beige-200 bg-beige-50 px-4 pb-5 pt-3 md:hidden">
         <div v-if="isLoggedIn" class="mb-2 flex items-center gap-3 rounded-2xl bg-beige-100 px-4 py-3">
             <span class="flex h-9 w-9 items-center justify-center rounded-full bg-forest-800 text-sm font-black text-beige-50">
                 {{ currentUser.nickname.charAt(0) }}
