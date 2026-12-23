@@ -86,7 +86,6 @@ const hurryText = computed(() => {
 
 const skipText = computed(() => {
   if (!phaseTimeLeft.value) return '다음 단계로 넘어가는 중이에요.'
-  if (currentRoom.value.game?.mySkip) return '상대방의 동의를 기다리고 있어요.'
   if (currentRoom.value.game?.opponentSkip) return '상대방이 단계 건너뛰기를 요청했어요.'
   return ''
 })
